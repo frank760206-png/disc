@@ -41,3 +41,16 @@ input, select, textarea { font-size: 16px; }
   .daytabs button b { font-size: 11px; }
   .daytabs button span { font-size: 10px; }
 }
+
+/* 手機：上方分頁變多，縮小間距 */
+@media (max-width: 600px) {
+  .apptabs .seg button { padding: 6px 10px; }
+  .expadd input, .expadd select { height: 36px; }
+}
+
+/* 手機橫向：按鈕維持好點，但高度縮一點 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .icon, .caltop .tools .icon { width: 32px; height: 30px; }
+  .seg button { padding: 3px 10px; }
+  .weeklabel { height: 30px; }
+}

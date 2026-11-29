@@ -232,7 +232,10 @@ function effectiveView() {
   return rightWidth() >= gutter + 7 * MIN_COL ? 'week' : 'day';
 }
 function applyFootH() {
-  $('footScroll').style.height = S.footH + 'px';
+  // 畫面很矮（手機橫向）時，合計區最多佔三成高度，留空間給行事曆
+  const g = $('grid').clientHeight;
+  const h = g ? Math.min(S.footH, Math.max(44, Math.round(g * 0.3))) : S.footH;
+  $('footScroll').style.height = h + 'px';
 }
 function applyPoolW() {
   // 側邊欄很窄時，員工列表最多佔 4 成寬，留空間給行事曆
@@ -242,6 +245,7 @@ function applyPoolW() {
 
 function render() {
   if (!S.weekStart) return;
+  applyFootH();
   const days = weekDays();
   const isThis = days.includes(todayStr());
   const narrow = rightWidth() < 460;
@@ -1221,7 +1225,7 @@ function bindUI() {
   let rt = null;
   window.addEventListener('resize', () => {
     clearTimeout(rt);
-    rt = setTimeout(() => { applyPoolW(); if (!$('sched').hidden) { hidePop(); render(); } }, 120);
+    rt = setTimeout(() => { applyPoolW(); applyFootH(); if (!$('sched').hidden) { hidePop(); render(); } }, 120);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
   setInterval(() => { if (!$('sched').hidden && S.weekStart && !D && $('pop').hidden) renderGrid(); }, 5 * 60 * 1000);

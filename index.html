@@ -12,14 +12,17 @@
   <link rel="apple-touch-icon" href="icons/icon180.png">
   <link rel="icon" href="icons/icon192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="sidepanel.css">
-  <link rel="stylesheet" href="mobile.css">
+  <link rel="stylesheet" href="sidepanel.css?v=3">
+  <link rel="stylesheet" href="mobile.css?v=3">
 </head>
 <body>
   <header class="apptabs" id="appTop">
     <div class="seg" id="appSeg" role="tablist">
+      <button data-tab="home" role="tab">首頁</button>
       <button data-tab="rev" role="tab">營業額</button>
       <button data-tab="sched" role="tab">排班</button>
+      <button data-tab="rent" role="tab">租屋</button>
+      <button data-tab="loan" role="tab">房貸</button>
     </div>
     <button id="openSettings" class="icon" title="設定" aria-label="設定">⚙</button>
   </header>
@@ -65,6 +68,21 @@
     <div id="setMsg" class="msg" hidden></div>
   </section>
 
+  <!-- 首頁、租屋、房貸：內容待定 -->
+  <section id="home" class="stub" hidden>
+    <h1>首頁</h1>
+    <p>這裡之後會放總覽，例如今天的營業額、這週的班表、這個月的支出。</p>
+    <p class="hint">內容還沒決定，想好要放什麼再調整。</p>
+  </section>
+  <section id="rent" class="stub" hidden>
+    <h1>租屋</h1>
+    <p class="hint">內容待定。</p>
+  </section>
+  <section id="loan" class="stub" hidden>
+    <h1>房貸</h1>
+    <p class="hint">內容待定。</p>
+  </section>
+
   <!-- 營業額 -->
   <section id="rev" class="rev" hidden>
    <div class="revwrap">
@@ -105,6 +123,19 @@
       <label for="wage">Wage 現金支付薪資</label>
       <input id="wage" class="amount" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
       <div id="wageCheck" class="wagecheck" hidden></div>
+
+      <div class="expbox" id="expBox">
+        <div class="exphead"><h2>當日材料支出</h2><b id="expTotal">$0</b></div>
+        <ul id="expList" class="explist"></ul>
+        <div class="expadd">
+          <input id="expItem" type="text" maxlength="60" placeholder="項目，例如 牛奶" aria-label="支出項目">
+          <input id="expAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="金額" aria-label="支出金額">
+          <select id="expPay" aria-label="付款方式"><option>現金</option><option>刷卡</option><option>轉帳</option></select>
+          <button type="button" id="expAdd" class="ghost" title="新增這筆支出">＋ 新增</button>
+        </div>
+        <p class="hint">每筆按「新增」就會存進試算表的「支出」分頁，不用再按下面的送出。</p>
+        <div id="expMsg" class="msg" hidden></div>
+      </div>
 
       <label for="note">備註（選填）</label>
       <textarea id="note" rows="2" placeholder="例如：下午停電提早打烊"></textarea>
@@ -215,9 +246,9 @@
   <script src="chrome-shim.js"></script>
   <script src="util.js"></script>
   <script src="api.js"></script>
-  <script src="revenue.js"></script>
+  <script src="revenue.js?v=3"></script>
   <script src="months.js"></script>
-  <script src="schedule.js"></script>
-  <script src="app.js?v=2"></script>
+  <script src="schedule.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

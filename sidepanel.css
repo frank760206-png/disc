@@ -502,3 +502,71 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 @media (max-width: 400px) {
   :root { --gutter: 42px; }
 }
+
+/* ---------- 首頁、租屋、房貸（內容待定） ---------- */
+.stub { flex: 1; overflow-y: auto; padding: 18px 16px; }
+.stub > * { max-width: 520px; }
+.stub h1 { font-size: 17px; margin: 0 0 8px; }
+.stub p { margin: 0 0 6px; }
+
+/* 上方分頁變多：放不下時可以左右滑 */
+.apptabs .seg { overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.apptabs .seg::-webkit-scrollbar { display: none; }
+.apptabs .seg button { flex: none; white-space: nowrap; }
+
+/* 排班頁：分頁收成下拉，只顯示目前這頁 */
+.pooltop { position: sticky; }
+.pooltop .seg { position: relative; overflow: visible; }
+.pooltop .seg button { display: none; }
+.pooltop .seg button.on { display: block; flex: 1; }
+.pooltop .seg button.on::after { content: ' ▾'; font-size: 10px; }
+.pooltop .seg.open {
+  position: absolute; left: 8px; right: 8px; top: 6px; flex-direction: column; gap: 2px;
+  box-shadow: var(--shadow); z-index: 30; background: var(--bg);
+}
+.pooltop .seg.open button { display: block; text-align: left; padding: 8px 10px; }
+.pooltop .seg.open button.on::after { content: ''; }
+
+/* ---------- Wage 帶入 ---------- */
+.wagecheck .fill {
+  margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  border: 1px solid currentColor; background: transparent; color: var(--accent); vertical-align: 1px;
+}
+.wagecheck .fill:hover { background: var(--bg); }
+
+/* ---------- 當日材料支出 ---------- */
+.expbox { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.exphead { display: flex; align-items: baseline; justify-content: space-between; }
+.exphead h2 { font-size: 13px; margin: 0; }
+.exphead b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.explist { list-style: none; margin: 6px 0; padding: 0; }
+.explist li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px;
+  padding: 5px 0; border-top: 1px solid var(--line);
+}
+.explist li:first-child { border-top: 0; }
+.explist li.empty { display: block; color: var(--muted); font-size: 12px; }
+.explist .n { overflow-wrap: anywhere; }
+.explist .p { font-size: 11px; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0 6px; }
+.explist .a { font-variant-numeric: tabular-nums; text-align: right; min-width: 56px; }
+.explist .del { border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 6px; }
+.explist .del:hover { background: var(--bg); color: var(--err); }
+.explist .del.confirm { font-size: 12px; color: var(--err); background: var(--err-bg); }
+.expadd { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-top: 4px; }
+.expadd #expItem { grid-column: 1 / -1; }
+.expadd input, .expadd select { min-width: 0; width: 100%; }
+.expadd button { white-space: nowrap; }
+.expbox .hint { margin: 6px 0 0; font-size: 11px; }
+
+/* ---------- 手機橫向：畫面很矮，能省的高度都省下來 ---------- */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --hour: 30px; --toph: 40px; }
+  .apptabs { padding: 4px 8px; }
+  .apptabs .seg button { padding: 3px 10px; }
+  .pool .hint { display: none; }
+  .pool h2 { display: none; }
+  .caltop { min-height: 40px; padding-top: 2px; padding-bottom: 2px; }
+  .gridhead .dh { padding: 2px 4px; }
+  .daytabs { padding: 3px 6px; }
+  .rev form { padding-top: 8px; }
+}

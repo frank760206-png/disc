@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const { addDays, todayStr, toMin, hrs, money, esc } = U;
 const INCOME = ['card', 'cash', 'panda'];
 const FIELDS = ['card', 'cash', 'panda', 'wage'];
-let settings, bound = false, existing = false, daySeq = 0;
+let settings, bound = false, existing = false, daySeq = 0, expSeq = 0;
 let expected = null; // { total, lines, transfer, missing } 或 null（沒有排班）
 
 function start(s) {
@@ -19,6 +19,21 @@ function start(s) {
     $('revNext').onclick = () => setDate(addDays($('date').value, 1));
     $('revToday').onclick = () => setDate(todayStr());
     $('revDateBtn').onclick = () => U.pickDate($('date'), $('date').value, setDate);
+    // 「帶入」排班算出的現金薪資
+    $('wageCheck').addEventListener('click', e => {
+      if (e.target.id !== 'wageFill' || !expected || expected.none) return;
+      $('wage').value = expected.total;
+      renderWageCheck();
+    });
+    // 材料支出：按 Enter 新增，不要送出整張表
+    $('expAdd').onclick = addExpense;
+    ['expItem', 'expAmt'].forEach(id => $(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); addExpense(); }
+    }));
+    $('expList').addEventListener('click', e => {
+      const b = e.target.closest('button[data-id]');
+      if (b) delExpense(b.dataset.id, b);
+    });
   }
   Months.start(settings, setDate);
   setDate($('date').value || todayStr());
@@ -58,6 +73,7 @@ async function setDate(d) {
   updateTotal();
   expected = null;
   renderWageCheck('loading');
+  loadExpenses(d);
 
   const seq = ++daySeq;
   const [day, sched] = await Promise.allSettled([
@@ -131,6 +147,7 @@ function renderWageCheck(state) {
   const v = $('wage').value.trim();
   const entered = v === '' ? null : Number(v);
   let verdict = '', cls = 'wagecheck';
+  const fill = entered === expected.total ? '' : ` <button type="button" id="wageFill" class="fill">帶入 $${money(expected.total)}</button>`;
   if (entered == null) {
     verdict = `<b>排班應付現金薪資 $${money(expected.total)}</b>`;
   } else if (entered === expected.total) {
@@ -146,7 +163,7 @@ function renderWageCheck(state) {
   if (expected.missing.length) detail.push(`<span class="miss">沒填時薪，未計入：${esc(expected.missing.join('、'))}</span>`);
   if (expected.transfer.length) detail.push(`<span class="tr">轉帳的部分不列入：${esc(expected.transfer.join('、'))}</span>`);
   box.className = cls;
-  box.innerHTML = verdict + (detail.length ? `<div class="detail">${detail.join('<br>')}</div>` : '');
+  box.innerHTML = verdict + fill + (detail.length ? `<div class="detail">${detail.join('<br>')}</div>` : '');
 }
 
 // ---------- 送出 ----------
@@ -234,6 +251,79 @@ async function loadRecent() {
     $('recentBox').hidden = false;
   } catch (e) {
     // 讀不到最近記錄不影響填寫
+  }
+}
+
+// ---------- 當日材料支出 ----------
+const fmtAmt = n => '$' + Number(n || 0).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+
+function renderExpenses(r) {
+  const items = (r && r.items) || [];
+  $('expTotal').textContent = fmtAmt(r ? r.total : 0);
+  $('expList').innerHTML = items.length
+    ? items.map(x => `<li><span class="n">${esc(x.item)}</span><span class="p">${esc(x.pay)}</span>` +
+        `<span class="a">${fmtAmt(x.amount)}</span><button type="button" class="del" data-id="${esc(x.id)}" title="刪除這筆" aria-label="刪除 ${esc(x.item)}">×</button></li>`).join('')
+    : `<li class="empty">${r ? '這天還沒有支出' : '讀取中…'}</li>`;
+}
+
+function expMsg(type, text) {
+  const m = $('expMsg');
+  if (!text) { m.hidden = true; return; }
+  m.className = 'msg ' + type; m.textContent = text; m.hidden = false;
+}
+
+async function loadExpenses(d) {
+  const seq = ++expSeq;
+  renderExpenses(null);
+  expMsg();
+  try {
+    const r = await Api.call({ action: 'expense.list', date: d }, settings);
+    if (seq !== expSeq) return;
+    if (!r.ok) throw new Error(r.error || '讀取失敗');
+    renderExpenses(r);
+  } catch (e) {
+    if (seq !== expSeq) return;
+    $('expList').innerHTML = '<li class="empty">讀不到支出資料</li>';
+    expMsg('err', e.message);
+  }
+}
+
+async function addExpense() {
+  const item = $('expItem').value.trim(), amount = Number($('expAmt').value);
+  if (!item) { expMsg('err', '請填寫項目'); $('expItem').focus(); return; }
+  if (!(amount > 0)) { expMsg('err', '請填寫金額'); $('expAmt').focus(); return; }
+  const d = $('date').value, btn = $('expAdd');
+  btn.disabled = true; btn.textContent = '存檔中…';
+  try {
+    const r = await Api.call({ action: 'expense.add', date: d, item, amount, pay: $('expPay').value }, settings);
+    if (!r.ok) throw new Error(r.error || '新增失敗');
+    if (d === $('date').value) renderExpenses(r);
+    $('expItem').value = ''; $('expAmt').value = '';
+    expMsg('ok', `已新增：${item} ${fmtAmt(amount)}`);
+    $('expItem').focus();
+  } catch (e) {
+    expMsg('err', e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '＋ 新增';
+  }
+}
+
+// 刪除要按兩次：第一次變成「確定刪除？」
+async function delExpense(id, btn) {
+  if (!btn.classList.contains('confirm')) {
+    $('expList').querySelectorAll('.del.confirm').forEach(b => { b.classList.remove('confirm'); b.textContent = '×'; });
+    btn.classList.add('confirm'); btn.textContent = '確定刪除？';
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const r = await Api.call({ action: 'expense.delete', id }, settings);
+    if (!r.ok) throw new Error(r.error || '刪除失敗');
+    loadExpenses($('date').value);
+    expMsg('ok', '已刪除');
+  } catch (e) {
+    btn.disabled = false;
+    expMsg('err', e.message);
   }
 }
 

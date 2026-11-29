@@ -1,16 +1,24 @@
 // ============ 分頁切換、設定 ============
 const App = (() => {
   const $ = id => document.getElementById(id);
-  let settings = null, tab = 'rev';
+  const TABS = ['home', 'rev', 'sched', 'rent', 'loan'];
+  let settings = null, tab = 'home';
 
   async function init() {
     settings = await Api.getSettings();
     await U.loadPrefs();
     const pref = await chrome.storage.local.get(['tab']);
-    tab = pref.tab === 'sched' ? 'sched' : 'rev';
+    tab = TABS.includes(pref.tab) ? pref.tab : 'home';
 
     fillPrefOptions();
-    document.querySelectorAll('.apptabs .seg button').forEach(b => (b.onclick = () => showTab(b.dataset.tab)));
+    document.querySelectorAll('.apptabs .seg button').forEach(b => (b.onclick = () => {
+      // 排班頁左上角空間小，分頁收成下拉：先點目前這頁展開，再選要去的頁
+      const seg = $('appSeg');
+      if (seg.parentElement.id === 'poolTop' && !seg.classList.contains('open')) { seg.classList.add('open'); return; }
+      seg.classList.remove('open');
+      showTab(b.dataset.tab);
+    }));
+    document.addEventListener('pointerdown', e => { if (!e.target.closest('#appSeg')) $('appSeg').classList.remove('open'); });
     $('openSettings').onclick = () => openSettings(true);
     $('setSave').onclick = saveSettings;
     $('setCancel').onclick = () => showTab(tab);
@@ -31,16 +39,16 @@ const App = (() => {
     chrome.storage.local.set({ tab: t });
     $('setup').hidden = true;
     document.querySelectorAll('.apptabs .seg button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-    $('rev').hidden = t !== 'rev';
-    $('sched').hidden = t !== 'sched';
+    TABS.forEach(k => ($(k).hidden = k !== t));
     placeTabs(t === 'sched');
     $('pop').hidden = true;
     if (t === 'rev') Rev.shown();
-    else Sched.start(settings);
+    else if (t === 'sched') Sched.start(settings);
   }
 
   // 排班頁：分頁切換放到員工列表上方、⚙ 放到行事曆工具列，騰出上方空間給行事曆
   function placeTabs(inSched) {
+    $('appSeg').classList.remove('open');
     if (inSched) {
       $('poolTop').appendChild($('appSeg'));
       $('calTools').appendChild($('openSettings'));
@@ -63,8 +71,7 @@ const App = (() => {
 
   function openSettings(cancellable = true) {
     placeTabs(false);
-    $('rev').hidden = true;
-    $('sched').hidden = true;
+    TABS.forEach(k => ($(k).hidden = true));
     $('pop').hidden = true;
     $('setup').hidden = false;
     document.querySelectorAll('.apptabs .seg button').forEach(b => b.classList.remove('on'));
@@ -113,7 +120,7 @@ const App = (() => {
         Rev.refresh();
       }
       if (prefsChanged) Sched.prefsChanged();
-      showTab(first ? 'rev' : tab);
+      showTab(first ? 'home' : tab);
     } catch (e) {
       msg('err', e.message);
     } finally {
