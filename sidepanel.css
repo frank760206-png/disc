@@ -599,3 +599,73 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .spitems .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 4px; }
 .spitems .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .spitems .pct { font-size: 11px; color: var(--muted); text-align: right; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+/* ---------- 房貸 ---------- */
+.loan { flex: 1; overflow-y: auto; }
+.loanwrap { max-width: 760px; margin: 0 auto; padding: 12px 16px 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.loanwrap > * { min-width: 0; }
+@container loan (max-width: 480px) {
+  .ltable th:nth-child(5), .ltable td:nth-child(5) { display: none; }
+  .ltable td, .ltable th { padding-left: 4px; padding-right: 4px; }
+}
+.loanalert { padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-size: 13px; }
+.loanalert.err { background: var(--err-bg); color: var(--err); }
+.loanalert p { margin: 2px 0; }
+.loanalert b { font-weight: 700; }
+.loansum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: stretch; }
+.lstat { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.lstat span { font-size: 12px; color: var(--muted); }
+.lstat strong { font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.2; overflow-wrap: anywhere; }
+.lstat small { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.lstat.due { border-color: var(--accent); }
+.loansum #lPayBtn { align-self: center; padding: 10px 16px; white-space: nowrap; }
+@container loan (max-width: 620px) {
+  .loansum { grid-template-columns: 1fr 1fr; }
+  .loansum .lstat:first-child { grid-column: 1 / -1; }
+  .loansum #lPayBtn { grid-column: 1 / -1; width: 100%; }
+}
+.loan { container: loan / inline-size; }
+.lpayform { padding: 12px 14px; border: 1px solid var(--accent); border-radius: 8px; background: var(--bg); }
+.lpayform h2, .lsec h2 { font-size: 14px; margin: 0; }
+.lpayform label, .depbox label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+.lpayform input, .lpayform select, .drateform input { width: 100%; height: 36px; }
+.lpayform input.amount, .drateform input.amount { text-align: right; font-variant-numeric: tabular-nums; }
+.lgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 10px; align-items: end; }
+.lpreview { margin: 10px 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.lpreview b { color: var(--ok); }
+.lpreview .warnText { color: var(--warn); }
+.lsechead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.llist { overflow-x: auto; }
+.ltable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ltable th { font-size: 11px; color: var(--muted); font-weight: 500; text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line-strong); }
+.ltable td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
+.ltable .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ltable .num small { display: block; font-size: 10px; color: var(--muted); }
+.ltable .muted { color: var(--muted); }
+.ltable tr.cur td { background: var(--panel); }
+.ltable tr.cur td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.ltable tr.k-plan td { color: var(--muted); }
+.ltable .curtag { font-style: normal; font-size: 10px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); }
+.pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; }
+.pill.paid { color: var(--ok); }
+.pill.temp { color: var(--warn); }
+.pill.due { color: var(--accent); }
+.pill.plan { color: var(--muted); }
+.ltable .del { border: 0; background: transparent; color: var(--muted); padding: 0 4px; font-size: 14px; }
+.ltable .del.confirm { font-size: 11px; color: var(--err); background: var(--err-bg); border-radius: 6px; }
+.depbox { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.depstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+@container loan (max-width: 520px) { .depstats { grid-template-columns: 1fr 1fr; } .depstats .lstat:first-child { grid-column: 1 / -1; } }
+.depstats .lstat strong { font-size: 17px; }
+.reftag { font-style: normal; font-size: 10px; font-weight: 500; padding: 0 5px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); vertical-align: 3px; }
+.ditems { list-style: none; margin: 0 0 8px; padding: 0; font-size: 12px; }
+.ditems li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.ditems li .muted { grid-column: 1 / -1; color: var(--muted); font-size: 11px; text-align: left; }
+.ditems .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ditems .empty { display: block; color: var(--muted); }
+.drateform { margin-top: 6px; }
+.drateform .row { padding-top: 8px; }
+.loannote { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+.loannote summary { cursor: pointer; color: var(--fg); }
+.loannote ul { padding-left: 18px; margin: 6px 0; }
+.loannote li { margin: 4px 0; }

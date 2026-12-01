@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icons/icon180.png">
   <link rel="icon" href="icons/icon192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="sidepanel.css?v=4">
+  <link rel="stylesheet" href="sidepanel.css?v=5">
   <link rel="stylesheet" href="mobile.css?v=3">
 </head>
 <body>
@@ -79,9 +79,68 @@
     <h1>租屋</h1>
     <p class="hint">內容待定。</p>
   </section>
-  <section id="loan" class="stub" hidden>
-    <h1>房貸</h1>
-    <p class="hint">內容待定。</p>
+  <section id="loan" class="loan" hidden>
+    <div class="loanwrap">
+      <div id="loanAlert" class="loanalert" hidden></div>
+
+      <div class="loansum">
+        <div class="lstat"><span>剩餘本金</span><strong id="lBal">…</strong><small id="lBalSub"></small></div>
+        <div class="lstat"><span>目前年利率</span><strong id="lRate">…</strong><small id="lRateSub"></small></div>
+        <div class="lstat due"><span id="lDueLabel">本月應繳</span><strong id="lDue">…</strong><small id="lDueSub"></small></div>
+        <button type="button" id="lPayBtn" class="primary">登記繳款</button>
+      </div>
+
+      <form id="lPayForm" class="lpayform" hidden novalidate>
+        <h2 id="lPayTitle">登記繳款</h2>
+        <div class="lgrid">
+          <div><label for="lPayDate">繳款日期</label><input id="lPayDate" type="date"></div>
+          <div><label for="lPayAmt">金額（澳幣）</label><input id="lPayAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal"></div>
+          <div><label for="lPayStatus">狀態</label><select id="lPayStatus"><option>已繳</option><option>暫存</option></select></div>
+        </div>
+        <label for="lPayNote">備註（選填）</label>
+        <input id="lPayNote" type="text" maxlength="100">
+        <div id="lPayPreview" class="lpreview"></div>
+        <div class="row">
+          <button type="submit" id="lPaySave" class="primary">登記</button>
+          <button type="button" id="lPayCancel" class="ghost">取消</button>
+        </div>
+        <div id="lPayMsg" class="msg" hidden></div>
+      </form>
+
+      <section class="lsec">
+        <header class="lsechead"><h2>每期繳款</h2><button type="button" id="lAll" class="ghost small">顯示全部</button></header>
+        <div id="lList" class="llist"></div>
+      </section>
+
+      <section class="lsec depbox">
+        <header class="lsechead"><h2>暫存帳款（定存）</h2></header>
+        <div class="depstats">
+          <div class="lstat"><span>暫存本金合計</span><strong id="dTotal">…</strong></div>
+          <div class="lstat"><span>定存年利率</span><strong id="dRate">…</strong><small id="dRateSub"></small></div>
+          <div class="lstat"><span>累計利息（到今天）</span><strong id="dInt">…</strong></div>
+        </div>
+        <ul id="dItems" class="ditems"></ul>
+        <button type="button" id="dRateBtn" class="ghost small">改定存利率</button>
+        <form id="dRateForm" class="lgrid drateform" hidden novalidate>
+          <div><label for="dRateIn">新的年利率（%）</label><input id="dRateIn" class="amount" type="number" min="0" max="30" step="0.01" inputmode="decimal"></div>
+          <div><label for="dRateDate">生效日</label><input id="dRateDate" type="date"></div>
+          <div class="row end"><button type="submit" class="primary">儲存</button><button type="button" id="dRateCancel" class="ghost">取消</button></div>
+        </form>
+        <p class="hint" id="dRateHist"></p>
+        <div id="dMsg" class="msg" hidden></div>
+      </section>
+
+      <details class="loannote">
+        <summary>原表的歷史紀錄說明</summary>
+        <p>第 1～32 期照原表的數字保留，沒有重算。以下幾點未來可能需要重算：</p>
+        <ul>
+          <li>原表一直用 4.35% + 1% = 5.35%，沒有跟著央行調整（2025 年降到 3.60%，2026 年又升到 4.85%）。粗估過去多算了約 A$1,700 的利息。</li>
+          <li>原表每月攤還本金用的是 NT$17,944（舊稿 6,460,000 ÷ 360），不是 6,430,500 ÷ 360 = NT$17,862.5，所以每期本金是 A$865.19，不是 A$861.26。</li>
+          <li>第 28～32 期（2026/6～10）是暫存，錢先存在另一個帳戶定存。</li>
+        </ul>
+        <p>從第 33 期開始：每期本金固定 A$861.26，利息 = 上期餘額 × 年利率 ÷ 12，年利率 = 繳款日當天的央行基準利率 + 1%。</p>
+      </details>
+    </div>
   </section>
 
   <!-- 營業額 -->
@@ -271,7 +330,8 @@
   <script src="revenue.js?v=4"></script>
   <script src="months.js"></script>
   <script src="spend.js?v=4"></script>
+  <script src="loan.js?v=5"></script>
   <script src="schedule.js?v=3"></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

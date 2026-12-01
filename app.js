@@ -44,6 +44,7 @@ const App = (() => {
     $('pop').hidden = true;
     if (t === 'rev') Rev.shown();
     else if (t === 'spend') Spend.shown(settings);
+    else if (t === 'loan') Loan.shown(settings);
     else if (t === 'sched') Sched.start(settings);
   }
 
