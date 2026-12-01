@@ -535,7 +535,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .wagecheck .fill:hover { background: var(--bg); }
 
 /* ---------- 當日材料支出 ---------- */
-.expbox { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.expbox { margin-top: 22px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .exphead { display: flex; align-items: baseline; justify-content: space-between; }
 .exphead h2 { font-size: 13px; margin: 0; }
 .exphead b { font-size: 15px; font-variant-numeric: tabular-nums; }
@@ -570,3 +570,32 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
   .daytabs { padding: 3px 6px; }
   .rev form { padding-top: 8px; }
 }
+
+/* ---------- 支出分頁 ---------- */
+.spend { flex: 1; overflow-y: auto; }
+.spendwrap { max-width: 640px; margin: 0 auto; padding: 12px 16px 28px; }
+.spsum { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px;
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin-bottom: 14px; }
+.spbig { display: flex; flex-direction: column; gap: 2px; }
+.spbig span { font-size: 12px; color: var(--muted); }
+.spbig strong { font-size: 24px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.spbig small { font-size: 12px; color: var(--muted); }
+.sppay { display: flex; flex-wrap: wrap; gap: 6px; }
+.sppay .chip { font-size: 12px; font-variant-numeric: tabular-nums; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); }
+.sppay .chip i { font-style: normal; color: var(--muted); margin-right: 4px; }
+.splist .empty { color: var(--muted); text-align: center; padding: 28px 0; line-height: 1.7; }
+.spday { margin-bottom: 14px; }
+.spday h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 2px; padding-bottom: 4px;
+  font-size: 13px; border-bottom: 1px solid var(--line-strong); }
+.spday h3 b { font-variant-numeric: tabular-nums; }
+.spday .explist { margin: 0; }
+.spitems { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.spitems .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; }
+.spitems .n { font-weight: 600; overflow-wrap: anywhere; }
+.spitems .cnt { grid-column: 1; grid-row: 2; font-size: 11px; color: var(--muted); }
+.spitems .top b { grid-column: 2; grid-row: 1 / 3; font-variant-numeric: tabular-nums; align-self: center; }
+.spitems li { display: grid; grid-template-columns: minmax(0, 1fr) 40px; column-gap: 8px; align-items: center; }
+.spitems .top { grid-column: 1 / -1; }
+.spitems .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 4px; }
+.spitems .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.spitems .pct { font-size: 11px; color: var(--muted); text-align: right; margin-top: 4px; font-variant-numeric: tabular-nums; }

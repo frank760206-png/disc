@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icons/icon180.png">
   <link rel="icon" href="icons/icon192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="sidepanel.css?v=3">
+  <link rel="stylesheet" href="sidepanel.css?v=4">
   <link rel="stylesheet" href="mobile.css?v=3">
 </head>
 <body>
@@ -20,6 +20,7 @@
     <div class="seg" id="appSeg" role="tablist">
       <button data-tab="home" role="tab">首頁</button>
       <button data-tab="rev" role="tab">營業額</button>
+      <button data-tab="spend" role="tab">支出</button>
       <button data-tab="sched" role="tab">排班</button>
       <button data-tab="rent" role="tab">租屋</button>
       <button data-tab="loan" role="tab">房貸</button>
@@ -124,6 +125,12 @@
       <input id="wage" class="amount" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
       <div id="wageCheck" class="wagecheck" hidden></div>
 
+      <label for="note">備註（選填）</label>
+      <textarea id="note" rows="2" placeholder="例如：下午停電提早打烊"></textarea>
+
+      <button id="revSubmit" class="primary wide" type="submit">送出</button>
+      <div id="revMsg" class="msg" hidden></div>
+
       <div class="expbox" id="expBox">
         <div class="exphead"><h2>當日材料支出</h2><b id="expTotal">$0</b></div>
         <ul id="expList" class="explist"></ul>
@@ -133,15 +140,9 @@
           <select id="expPay" aria-label="付款方式"><option>現金</option><option>刷卡</option><option>轉帳</option></select>
           <button type="button" id="expAdd" class="ghost" title="新增這筆支出">＋ 新增</button>
         </div>
-        <p class="hint">每筆按「新增」就會存進試算表的「支出」分頁，不用再按下面的送出。</p>
+        <p class="hint">每筆按「新增」就直接存檔，不用按上面的送出。</p>
         <div id="expMsg" class="msg" hidden></div>
       </div>
-
-      <label for="note">備註（選填）</label>
-      <textarea id="note" rows="2" placeholder="例如：下午停電提早打烊"></textarea>
-
-      <button id="revSubmit" class="primary wide" type="submit">送出</button>
-      <div id="revMsg" class="msg" hidden></div>
 
       <div class="recent" id="recentBox" hidden>
         <h2>你最近的記錄</h2>
@@ -165,6 +166,27 @@
       <div id="monthList" class="mlist"></div>
     </section>
    </div>
+  </section>
+
+  <!-- 支出 -->
+  <section id="spend" class="spend" hidden>
+    <div class="spendwrap">
+      <header class="mhead">
+        <div class="mnav">
+          <button type="button" id="spPrev" class="icon" title="上個月" aria-label="上個月">‹</button>
+          <b id="spRange"></b>
+          <button type="button" id="spNext" class="icon" title="下個月" aria-label="下個月">›</button>
+          <button type="button" id="spThis" class="ghost" hidden>本月</button>
+        </div>
+        <div class="seg small" id="spMode"><button data-mode="date">依日期</button><button data-mode="item">依項目</button></div>
+      </header>
+      <div class="spsum">
+        <div class="spbig"><span>這個月材料支出</span><strong id="spTotal">$0</strong><small id="spCount"></small></div>
+        <div class="sppay" id="spPay"></div>
+      </div>
+      <div id="spList" class="splist"></div>
+      <div id="spMsg" class="msg" hidden></div>
+    </div>
   </section>
 
   <!-- 排班 -->
@@ -246,9 +268,10 @@
   <script src="chrome-shim.js"></script>
   <script src="util.js"></script>
   <script src="api.js"></script>
-  <script src="revenue.js?v=3"></script>
+  <script src="revenue.js?v=4"></script>
   <script src="months.js"></script>
+  <script src="spend.js?v=4"></script>
   <script src="schedule.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

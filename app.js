@@ -1,7 +1,7 @@
 // ============ 分頁切換、設定 ============
 const App = (() => {
   const $ = id => document.getElementById(id);
-  const TABS = ['home', 'rev', 'sched', 'rent', 'loan'];
+  const TABS = ['home', 'rev', 'spend', 'sched', 'rent', 'loan'];
   let settings = null, tab = 'home';
 
   async function init() {
@@ -43,6 +43,7 @@ const App = (() => {
     placeTabs(t === 'sched');
     $('pop').hidden = true;
     if (t === 'rev') Rev.shown();
+    else if (t === 'spend') Spend.shown(settings);
     else if (t === 'sched') Sched.start(settings);
   }
 

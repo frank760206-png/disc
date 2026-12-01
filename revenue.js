@@ -41,7 +41,7 @@ function start(s) {
 }
 
 function shown() {
-  if ($('date').value) renderDate();
+  if ($('date').value) { renderDate(); loadExpenses($('date').value); }
   setTimeout(() => $('card').focus(), 0);
 }
 
