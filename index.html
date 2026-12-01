@@ -93,8 +93,9 @@
       <form id="lPayForm" class="lpayform" hidden novalidate>
         <h2 id="lPayTitle">登記繳款</h2>
         <div class="lgrid">
+          <div><label for="lPayCount">這次繳幾期</label><select id="lPayCount"><option value="1">1 期</option></select></div>
           <div><label for="lPayDate">繳款日期</label><input id="lPayDate" type="date"></div>
-          <div><label for="lPayAmt">金額（澳幣）</label><input id="lPayAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal"></div>
+          <div><label for="lPayAmt">金額</label><input id="lPayAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal"></div>
           <div><label for="lPayStatus">狀態</label><select id="lPayStatus"><option>已繳</option><option>暫存</option></select></div>
         </div>
         <label for="lPayNote">備註（選填）</label>
@@ -134,11 +135,11 @@
         <summary>原表的歷史紀錄說明</summary>
         <p>第 1～32 期照原表的數字保留，沒有重算。以下幾點未來可能需要重算：</p>
         <ul>
-          <li>原表一直用 4.35% + 1% = 5.35%，沒有跟著央行調整（2025 年降到 3.60%，2026 年又升到 4.85%）。粗估過去多算了約 A$1,700 的利息。</li>
-          <li>原表每月攤還本金用的是 NT$17,944（舊稿 6,460,000 ÷ 360），不是 6,430,500 ÷ 360 = NT$17,862.5，所以每期本金是 A$865.19，不是 A$861.26。</li>
+          <li>原表一直用 4.35% + 1% = 5.35%，沒有跟著央行調整（2025 年降到 3.60%，2026 年又升到 4.85%）。粗估過去多算了約 $1,700 的利息。</li>
+          <li>原表每月攤還本金用的是 NT$17,944（舊稿 6,460,000 ÷ 360），不是 6,430,500 ÷ 360 = NT$17,862.5，所以每期本金是 $865.19，不是 $861.26。</li>
           <li>第 28～32 期（2026/6～10）是暫存，錢先存在另一個帳戶定存。</li>
         </ul>
-        <p>從第 33 期開始：每期本金固定 A$861.26，利息 = 上期餘額 × 年利率 ÷ 12，年利率 = 繳款日當天的央行基準利率 + 1%。</p>
+        <p>從第 33 期開始：每期本金固定 $861.26，利息 = 上期餘額 × 年利率 ÷ 12，年利率 = 繳款日當天的央行基準利率 + 1%。</p>
       </details>
     </div>
   </section>
@@ -330,7 +331,7 @@
   <script src="revenue.js?v=4"></script>
   <script src="months.js"></script>
   <script src="spend.js?v=4"></script>
-  <script src="loan.js?v=5"></script>
+  <script src="loan.js?v=6"></script>
   <script src="schedule.js?v=3"></script>
   <script src="app.js?v=5"></script>
 </body>

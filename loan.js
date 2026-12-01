@@ -7,7 +7,7 @@ const { pad, todayStr, esc } = U;
 const L = { settings: null, data: null, showAll: false, bound: false, seq: 0 };
 
 const r2 = n => Math.round(n * 100) / 100;
-const aud = n => 'A$' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const aud = n => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct = r => (Math.round(r * 10000) / 100).toFixed(2).replace(/\.?0+$/, '') + '%';
 const ymd = s => s.replace(/-/g, '/');
 const ymLabel = ym => `${ym.slice(0, 4)}/${Number(ym.slice(5))}`;
@@ -77,6 +77,7 @@ async function bind() {
   $('lPayCancel').onclick = () => ($('lPayForm').hidden = true);
   $('lPayForm').onsubmit = e => { e.preventDefault(); savePay(); };
   ['lPayDate', 'lPayAmt'].forEach(id => $(id).addEventListener('input', preview));
+  $('lPayCount').addEventListener('change', () => preview(true));
   $('lAll').onclick = () => { L.showAll = !L.showAll; renderList(); };
   $('lList').addEventListener('click', e => {
     const b = e.target.closest('button[data-undo]');
@@ -130,9 +131,7 @@ function render() {
 
   // 摘要
   $('lBal').textContent = aud(bal);
-  const left = rows.filter(r => r.kind === 'due' || r.kind === 'plan');
-  const end = left[left.length - 1];
-  $('lBalSub').textContent = `已還 ${pct(1 - bal / d.loan.principal)}・照每期本金約 ${left.length} 期還清（${end ? ymLabel(end.ym) : '—'}）`;
+  $('lBalSub').textContent = `已還 ${pct(1 - bal / d.loan.principal)}`;
   $('lRate').textContent = pct(now.rate);
   $('lRateSub').textContent = `央行基準利率 ${pct(now.base)} + 1%`;
   if (firstOpen) {
@@ -226,13 +225,32 @@ function openPay() {
   const f = $('lPayForm');
   if (!f.hidden) { f.hidden = true; return; }
   f.hidden = false;
-  $('lPayTitle').textContent = `登記第 ${L.next.n} 期繳款`;
+  const dueCount = (L.rows || []).filter(r => r.kind === 'due').length;
+  const max = Math.min(12, (L.rows || []).filter(r => r.kind === 'due' || r.kind === 'plan').length);
+  $('lPayCount').innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1} 期${i + 1 === dueCount && dueCount > 1 ? '（目前未繳的全部）' : ''}</option>`).join('');
+  $('lPayCount').value = '1';
   $('lPayDate').value = L.data.today;
   $('lPayStatus').value = '已繳';
   $('lPayNote').value = '';
   $('lPayMsg').hidden = true;
   preview(true);
   $('lPayAmt').focus();
+}
+
+// 一次繳好幾期：從最早沒繳的那期開始，一期一期扣，最後一期拿剩下的（多的算提前還本金）
+function split(prev, rate, count, amount) {
+  const out = [];
+  let bal = prev, left = amount, need = 0;
+  for (let k = 0; k < count && bal > 0.005; k++) {
+    const due = dueFor(bal, rate);
+    const last = k === count - 1;
+    const pay = last ? r2(left) : due.total;
+    need = r2(need + due.total);
+    const principal = r2(Math.min(bal, pay - due.interest));
+    out.push({ amount: pay, interest: due.interest, principal, extra: r2(Math.max(0, pay - due.total)), due: due.total, balance: r2(bal - principal) });
+    bal = r2(bal - principal); left = r2(left - pay);
+  }
+  return { rows: out, need };
 }
 
 // 依繳款日當天的利率試算：利息、本金、提前還本
@@ -242,14 +260,20 @@ function preview(setAmount) {
   const prev = last ? last.balance : L.data.loan.principal;
   const date = $('lPayDate').value || L.data.today;
   const rt = loanRate(date);
-  const due = dueFor(prev, rt.rate);
-  if (setAmount === true) $('lPayAmt').value = due.total.toFixed(2);
+  const count = Number($('lPayCount').value) || 1;
+  if (setAmount === true) $('lPayAmt').value = split(prev, rt.rate, count, 0).need.toFixed(2);
   const amt = Number($('lPayAmt').value) || 0;
-  const extra = r2(amt - due.total);
-  let line = `年利率 ${pct(rt.rate)}・應繳 ${aud(due.total)}（本金 ${aud(due.principal)} + 利息 ${aud(due.interest)}）`;
-  if (extra > 0.004) line += `<br><b>多繳 ${aud(extra)}，全部提前還本金</b>，餘額變成 ${aud(r2(prev - (amt - due.interest)))}`;
-  else if (extra < -0.004) line += `<br><span class="warnText">比應繳少 ${aud(-extra)}，本金會少還這麼多</span>`;
+  const sp = split(prev, rt.rate, count, amt);
+  const n0 = L.next.n;
+  $('lPayTitle').textContent = count > 1 ? `登記第 ${n0}～${n0 + count - 1} 期繳款` : `登記第 ${n0} 期繳款`;
+  let line = `年利率 ${pct(rt.rate)}・${count > 1 ? `${count} 期共應繳` : '應繳'} ${aud(sp.need)}`;
+  if (count > 1) line += '<br>' + sp.rows.map((r, i) => `第 ${n0 + i} 期 ${aud(r.due)}（利息 ${aud(r.interest)}）`).join('<br>');
+  else line += `（本金 ${aud(dueFor(prev, rt.rate).principal)} + 利息 ${aud(sp.rows[0].interest)}）`;
+  const extra = r2(amt - sp.need);
+  if (extra > 0.004) line += `<br><b>多繳 ${aud(extra)}，全部提前還本金</b>，餘額變成 ${aud(sp.rows[sp.rows.length - 1].balance)}`;
+  else if (extra < -0.004) line += `<br><span class="warnText">比應繳少 ${aud(-extra)}${count > 1 ? '，請確認金額或減少期數' : '，本金會少還這麼多'}</span>`;
   $('lPayPreview').innerHTML = line;
+  L.payShort = count > 1 && extra < -0.004;
 }
 
 async function savePay() {
@@ -258,12 +282,15 @@ async function savePay() {
   const show = (t, x) => { m.className = 'msg ' + t; m.textContent = x; m.hidden = false; };
   if (!date) return show('err', '請選繳款日期');
   if (!(amount > 0)) return show('err', '請填金額');
+  if (L.payShort) return show('err', '金額不夠繳這幾期，請確認金額或減少期數');
+  const count = Number($('lPayCount').value) || 1;
   $('lPaySave').disabled = true;
   show('ok', '存檔中…');
   try {
-    await load({ action: 'loan.pay', date, amount, status: $('lPayStatus').value, note: $('lPayNote').value.trim() });
+    const n0 = L.next.n;
+    await load({ action: 'loan.pay', date, amount, count, status: $('lPayStatus').value, note: $('lPayNote').value.trim() });
     $('lPayForm').hidden = true;
-    toast(`已登記第 ${L.data.payments[L.data.payments.length - 1].n} 期 ${aud(amount)}`);
+    toast(count > 1 ? `已登記第 ${n0}～${n0 + count - 1} 期，共 ${aud(amount)}` : `已登記第 ${n0} 期 ${aud(amount)}`);
   } catch (e) {
     show('err', e.message);
   } finally {

@@ -826,22 +826,34 @@ function loanPay(data) {
   parseDay(date);
   const amount = Number(data.amount);
   if (!isFinite(amount) || amount <= 0) throw new Error('金額要大於 0');
+  const count = Math.max(1, Math.min(12, Math.floor(Number(data.count) || 1)));
   const status = data.status === '暫存' ? '暫存' : '已繳';
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const { pay, rba } = loanSheets(ss);
   const list = loanPayments(pay);
   const last = list[list.length - 1];
-  const prev = last ? last.balance : LOAN.principal;
-  if (prev <= 0) throw new Error('貸款已經還清了');
+  let bal = last ? last.balance : LOAN.principal;
+  if (bal <= 0) throw new Error('貸款已經還清了');
   const base = rateOn(rateTable(rba, 3), date);
   const rate = r2(((base ? base.rate : 0) + LOAN.margin) * 10000) / 10000;
-  const interest = r2(prev * rate / 12);
-  const due = r2(Math.min(prev, LOAN.monthly) + interest);
-  const principal = r2(Math.min(prev, amount - interest));
-  const extra = r2(Math.max(0, amount - due));
-  const balance = r2(prev - principal);
-  const n = last ? last.n + 1 : 1;
-  pay.appendRow([n, date, amount, status, rate, interest, principal, extra || '', balance, '頁面登記', safe(String(data.note || '').slice(0, 100)), new Date()]);
+  // 一次繳好幾期：從最早沒繳的那期開始一期一期扣，最後一期拿剩下的（多的算提前還本金）
+  const rows = [];
+  let left = amount, need = 0, n = last ? last.n + 1 : 1;
+  for (let k = 0; k < count && bal > 0.005; k++) {
+    const interest = r2(bal * rate / 12);
+    const due = r2(Math.min(bal, LOAN.monthly) + interest);
+    need = r2(need + due);
+    const isLast = k === count - 1;
+    const paid = isLast ? r2(left) : due;
+    const principal = r2(Math.min(bal, paid - interest));
+    const extra = r2(Math.max(0, paid - due));
+    bal = r2(bal - principal);
+    left = r2(left - paid);
+    const note = (count > 1 ? `一次繳 ${count} 期（共 ${amount}）` : '') + (data.note ? ' ' + String(data.note).slice(0, 100) : '');
+    rows.push([n++, date, paid, status, rate, interest, principal, extra || '', bal, '頁面登記', safe(note.trim()), new Date()]);
+  }
+  if (count > 1 && amount < need - 0.004) throw new Error(`金額不夠繳 ${count} 期，最少要 ${need}`);
+  pay.getRange(pay.getLastRow() + 1, 1, rows.length, LOAN_HEADERS.length).setValues(rows);
   return loanGet();
 }
 
