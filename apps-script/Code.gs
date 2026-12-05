@@ -36,7 +36,7 @@ function doPost(e) {
     if (data.token !== TOKEN) return json({ ok: false, error: '密碼錯誤，請檢查擴充功能設定' });
 
     const action = data.action || 'add';
-    if (action === 'ping') return json({ ok: true, version: 10 });
+    if (action === 'ping') return json({ ok: true, version: 11 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
@@ -48,6 +48,7 @@ function doPost(e) {
     if (action === 'expense.add') return json(expenseAdd(data));
     if (action === 'expense.delete') return json(expenseDelete(data));
     if (action === 'expense.range') return json(expenseRange(data));
+    if (action === 'expense.addCat') return json(expenseAddCat(data));
     if (action === 'loan.get') return json(loanGet());
     if (action === 'loan.pay') return json(loanPay(data));
     if (action === 'loan.undo') return json(loanUndo(data));
@@ -601,11 +602,16 @@ function col(n) {
 // ===================== 材料支出 =====================
 
 const EXPENSE_SHEET = '支出';
-const EXPENSE_HEADERS = ['日期', '項目', '金額', '付款方式', '填寫人', '記錄時間', 'ID'];
+const EXPENSE_HEADERS = ['日期', '項目', '金額', '付款方式', '填寫人', '記錄時間', 'ID', '分類'];
+const EXPENSE_CATS = ['材料', '設備']; // 預設分類，使用者可以再新增
 
 function getExpenseSheet(ss, create) {
   const s = ss.getSheetByName(EXPENSE_SHEET);
-  if (s) return s;
+  if (s) {
+    // 舊版的支出分頁補上「分類」欄
+    if (s.getRange(1, 8).getValue() === '') s.getRange(1, 8).setValue('分類').setFontWeight('bold');
+    return s;
+  }
   if (!create) return null;
   const sh = getTableSheet(ss, EXPENSE_SHEET, EXPENSE_HEADERS, [1, 7]);
   sh.setColumnWidth(2, 180);
@@ -615,8 +621,26 @@ function getExpenseSheet(ss, create) {
 function expenseRows(sheet) {
   return readRows(sheet, EXPENSE_HEADERS.length).map((r, i) => ({
     row: i + 2, date: fmtDate(r[0]), item: String(r[1]), amount: toNum(r[2]),
-    pay: String(r[3]), name: String(r[4]), id: String(r[6])
+    pay: String(r[3]), name: String(r[4]), id: String(r[6]), cat: String(r[7] || '')
   }));
+}
+
+// 支出分類：存在指令碼屬性，所有裝置共用
+function expenseCats() {
+  try {
+    const v = JSON.parse(PropertiesService.getScriptProperties().getProperty('expenseCats') || 'null');
+    if (Array.isArray(v) && v.length) return v;
+  } catch (e) {}
+  return EXPENSE_CATS.slice();
+}
+
+function expenseAddCat(data) {
+  const name = String(data.cat || '').trim().slice(0, 20); // data.name 是填寫人，不能用
+  if (!name) throw new Error('請填分類名稱');
+  const cats = expenseCats();
+  if (cats.indexOf(name) < 0) cats.push(name);
+  PropertiesService.getScriptProperties().setProperty('expenseCats', JSON.stringify(cats));
+  return { ok: true, cats };
 }
 
 // 某一天的支出明細
@@ -625,7 +649,7 @@ function expenseList(data) {
   parseDay(date);
   const sheet = getExpenseSheet(SpreadsheetApp.getActiveSpreadsheet(), false);
   const items = sheet ? expenseRows(sheet).filter(x => x.date === date).map(({ row, ...x }) => x) : [];
-  return { ok: true, items, total: items.reduce((a, x) => a + x.amount, 0) };
+  return { ok: true, items, total: items.reduce((a, x) => a + x.amount, 0), cats: expenseCats() };
 }
 
 // 一段期間的支出（支出分頁用），依日期排序
@@ -638,7 +662,7 @@ function expenseRange(data) {
     ? expenseRows(sheet).filter(x => x.date >= from && x.date <= to).map(({ row, ...x }) => x)
     : [];
   items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  return { ok: true, items, total: items.reduce((a, x) => a + x.amount, 0) };
+  return { ok: true, items, total: items.reduce((a, x) => a + x.amount, 0), cats: expenseCats() };
 }
 
 function expenseAdd(data) {
@@ -652,7 +676,8 @@ function expenseAdd(data) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = getExpenseSheet(ss, true);
   const id = Utilities.getUuid().slice(0, 8);
-  sheet.appendRow([date, safe(item), amount, pay, safe(String(data.name || '')), new Date(), id]);
+  const cat = String(data.cat || '').trim().slice(0, 20);
+  sheet.appendRow([date, safe(item), amount, pay, safe(String(data.name || '')), new Date(), id, safe(cat)]);
   return expenseList({ date });
 }
 

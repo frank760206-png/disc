@@ -12,6 +12,8 @@ const monthStart = k => `${k}-01`;
 const monthDays = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m, 0).getDate(); };
 const shiftMonth = (k, n) => { const [y, m] = k.split('-').map(Number); const d = new Date(y, m - 1 + n, 1, 12); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const monthLabel = k => { const [y, m] = k.split('-').map(Number); return `${y} 年 ${m} 月`; };
+const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthShort = k => MON_EN[Number(k.split('-')[1]) - 1];
 const num = v => (v === '' || v == null || isNaN(Number(v)) ? 0 : Number(v));
 const income = r => num(r.card) + num(r.cash) + num(r.panda);
 const compact = n => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n));
@@ -113,7 +115,9 @@ function summary(k) {
 function render() {
   if (!M.end) return;
   const ks = months();
-  $('mRange').textContent = ks.length > 1 ? `${monthLabel(ks[0])} – ${monthLabel(ks[ks.length - 1]).replace(/^\d+ 年 /, '')}` : monthLabel(ks[0]);
+  const a = ks[0], z = ks[ks.length - 1];
+  $('mRange').textContent = ks.length === 1 ? monthLabel(a)
+    : a.slice(0, 4) === z.slice(0, 4) ? `${monthLabel(a)} – ${monthLabel(z).replace(/^\d+ 年 /, '')}` : `${monthLabel(a)} – ${monthLabel(z)}`;
   $('mThis').hidden = ks.includes(ym(todayStr()));
   $('mNext').disabled = M.end >= ym(todayStr());
   $('mMode').querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === M.mode));
@@ -128,10 +132,10 @@ function monthCard(k) {
   const loading = M.loading.has(k) && !M.cache[k];
   const t = summary(k);
   const head = `<header>
-      <h3>${monthLabel(k)}</h3>
-      <div class="mtot"><b>$${money(t.income)}</b><span>${t.days} 天 · 日均 $${money(t.avg)}</span></div>
+      <h3 title="${monthLabel(k)}">${monthShort(k)}</h3>
+      <div class="mtot"><span>日均 $${money(t.avg)}</span><b>$${money(t.income)}</b></div>
     </header>
-    <div class="msub"><span>Card $${money(t.card)}</span><span>Cash $${money(t.cash)}</span><span>Panda $${money(t.panda)}</span><span>Wage $${money(t.wage)}</span></div>`;
+    <div class="msub">${[['Card', t.card], ['Cash', t.cash], ['Panda', t.panda], ['Wage', t.wage]].map(([n, v]) => `<div><span>${n}</span><b>$${money(v)}</b></div>`).join('')}</div>`;
   if (loading) return `<article class="month">${head}<div class="mload">讀取中…</div></article>`;
   return `<article class="month">${head}${M.mode === 'cal' ? calendar(k) : table(k)}</article>`;
 }

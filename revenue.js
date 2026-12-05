@@ -37,7 +37,18 @@ function start(s) {
       const b = e.target.closest('button[data-id]');
       if (b) delExpense(b.dataset.id, b);
     });
+    // 分類：最後一個選項是「＋ 新增分類…」，選了就打開輸入框
+    $('expCat').addEventListener('change', () => {
+      if ($('expCat').value === NEW_CAT) { $('expNewCat').hidden = false; $('expCatName').value = ''; $('expCatName').focus(); return; }
+      lastCat = $('expCat').value;
+      chrome.storage.local.set({ expCat: lastCat });
+    });
+    $('expCatSave').onclick = addCat;
+    $('expCatCancel').onclick = () => { $('expNewCat').hidden = true; renderCats(); };
+    $('expCatName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCat(); } });
+    chrome.storage.local.get(['expCat']).then(v => { if (v.expCat) { lastCat = v.expCat; renderCats(); } });
   }
+  renderCats();
   Months.start(settings, setDate);
   setDate($('date').value || todayStr());
   loadRecent();
@@ -120,7 +131,7 @@ function setDayState(state, err) {
   el.className = 'daystate ' + state;
   el.textContent = {
     loading: '讀取這天的資料…',
-    existing: '這天已經有資料，修改後按「更新」會覆蓋',
+    existing: '',
     new: '這天還沒有資料',
     unknown: '讀不到這天的資料' + (err ? '：' + err : '')
   }[state];
@@ -171,7 +182,7 @@ function renderWageCheck(state) {
   } else {
     cls += ' warn';
     const diff = entered - expected.total;
-    verdict = `<b>⚠ 與排班不符：${diff > 0 ? '多' : '少'} $${money(Math.abs(diff))}</b>（排班應付 $${money(expected.total)}）`;
+    verdict = `<b>⚠ 與排班不符：${diff > 0 ? '多' : '少'} $${money(Math.abs(diff))}</b>`;
   }
   const detail = [];
   if (expected.rows.length) {
@@ -282,13 +293,38 @@ async function loadRecent() {
 }
 
 // ---------- 當日材料支出 ----------
+const NEW_CAT = '__new__';
+let cats = ['材料', '設備'], lastCat = '';
+
+function renderCats() {
+  const cur = cats.includes(lastCat) ? lastCat : cats[0];
+  $('expCat').innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + `<option value="${NEW_CAT}">＋ 新增分類…</option>`;
+  $('expCat').value = cur;
+}
+
+async function addCat() {
+  const name = $('expCatName').value.trim();
+  if (!name) { $('expCatName').focus(); return; }
+  try {
+    const r = await Api.call({ action: 'expense.addCat', cat: name }, settings);
+    if (!r.ok) throw new Error(r.error || '新增分類失敗');
+    cats = r.cats; lastCat = name;
+    chrome.storage.local.set({ expCat: lastCat });
+    $('expNewCat').hidden = true;
+    renderCats();
+    expMsg('ok', `已新增分類「${name}」`);
+  } catch (e) {
+    expMsg('err', e.message);
+  }
+}
+
 const fmtAmt = n => '$' + Number(n || 0).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
 
 function renderExpenses(r) {
   const items = (r && r.items) || [];
   $('expTotal').textContent = fmtAmt(r ? r.total : 0);
   $('expList').innerHTML = items.length
-    ? items.map(x => `<li><span class="n">${esc(x.item)}</span><span class="p">${esc(x.pay)}</span>` +
+    ? items.map(x => `<li><span class="n">${x.cat ? `<i class="cat">${esc(x.cat)}</i>` : ''}${esc(x.item)}</span><span class="p">${esc(x.pay)}</span>` +
         `<span class="a">${fmtAmt(x.amount)}</span><button type="button" class="del" data-id="${esc(x.id)}" title="刪除這筆" aria-label="刪除 ${esc(x.item)}">×</button></li>`).join('')
     : `<li class="empty">${r ? '這天還沒有支出' : '讀取中…'}</li>`;
 }
@@ -307,6 +343,7 @@ async function loadExpenses(d) {
     const r = await Api.call({ action: 'expense.list', date: d }, settings);
     if (seq !== expSeq) return;
     if (!r.ok) throw new Error(r.error || '讀取失敗');
+    if (r.cats && r.cats.length && $('expNewCat').hidden) { cats = r.cats; renderCats(); }
     renderExpenses(r);
   } catch (e) {
     if (seq !== expSeq) return;
@@ -319,10 +356,11 @@ async function addExpense() {
   const item = $('expItem').value.trim(), amount = Number($('expAmt').value);
   if (!item) { expMsg('err', '請填寫項目'); $('expItem').focus(); return; }
   if (!(amount > 0)) { expMsg('err', '請填寫金額'); $('expAmt').focus(); return; }
+  const cat = $('expCat').value === NEW_CAT ? '' : $('expCat').value;
   const d = $('date').value, btn = $('expAdd');
   btn.disabled = true; btn.textContent = '存檔中…';
   try {
-    const r = await Api.call({ action: 'expense.add', date: d, item, amount, pay: $('expPay').value }, settings);
+    const r = await Api.call({ action: 'expense.add', date: d, item, amount, pay: $('expPay').value, cat }, settings);
     if (!r.ok) throw new Error(r.error || '新增失敗');
     if (d === $('date').value) renderExpenses(r);
     $('expItem').value = ''; $('expAmt').value = '';
@@ -331,7 +369,7 @@ async function addExpense() {
   } catch (e) {
     expMsg('err', e.message);
   } finally {
-    btn.disabled = false; btn.textContent = '＋ 新增';
+    btn.disabled = false; btn.textContent = '新增';
   }
 }
 

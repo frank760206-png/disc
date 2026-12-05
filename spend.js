@@ -14,7 +14,7 @@ async function bind() {
   if (P.bound) return;
   P.bound = true;
   const pref = await chrome.storage.local.get(['spendMode']);
-  if (pref.spendMode === 'item') P.mode = 'item';
+  if (pref.spendMode === 'item' || pref.spendMode === 'cat') P.mode = pref.spendMode;
   $('spPrev').onclick = () => go(shiftMonth(P.month, -1));
   $('spNext').onclick = () => go(shiftMonth(P.month, 1));
   $('spThis').onclick = () => go(thisMonth());
@@ -85,7 +85,8 @@ function render() {
     $('spList').innerHTML = '<p class="empty">這個月還沒有支出。<br>在「營業額」頁下面的「當日材料支出」新增。</p>';
     return;
   }
-  $('spList').innerHTML = P.mode === 'item' ? renderByItem(items, total) : renderByDate(items);
+  $('spList').innerHTML = P.mode === 'item' ? renderGroups(items, total, x => x.item.trim(), true)
+    : P.mode === 'cat' ? renderGroups(items, total, x => x.cat || '未分類', false) : renderByDate(items);
 }
 
 // 依日期：新的日子在上面，同一天依新增順序
@@ -95,24 +96,24 @@ function renderByDate(items) {
   return Object.keys(days).sort().reverse().map(d => {
     const list = days[d], sum = list.reduce((a, x) => a + x.amount, 0);
     return `<section class="spday"><h3><span>${esc(U.fdw(d))}</span><b>${fmtAmt(sum)}</b></h3><ul class="explist">` +
-      list.map(x => `<li><span class="n">${esc(x.item)}</span><span class="p">${esc(x.pay)}</span>` +
+      list.map(x => `<li><span class="n">${x.cat ? `<i class="cat">${esc(x.cat)}</i>` : ''}${esc(x.item)}</span><span class="p">${esc(x.pay)}</span>` +
         `<span class="a">${fmtAmt(x.amount)}</span><button type="button" class="del" data-id="${esc(x.id)}" title="刪除這筆" aria-label="刪除 ${esc(x.item)}">×</button></li>`).join('') +
       '</ul></section>';
   }).join('');
 }
 
-// 依項目：同名的加在一起，花最多的在上面
-function renderByItem(items, total) {
+// 依項目／依分類：同一組的加在一起，花最多的在上面
+function renderGroups(items, total, keyOf, showLast) {
   const map = {};
   items.forEach(x => {
-    const k = x.item.trim();
+    const k = keyOf(x);
     const g = (map[k] = map[k] || { item: k, sum: 0, n: 0, last: '' });
     g.sum += x.amount; g.n += 1; if (x.date > g.last) g.last = x.date;
   });
   const rows = Object.values(map).sort((a, b) => b.sum - a.sum);
   const max = rows[0].sum || 1;
   return '<ul class="spitems">' + rows.map(g =>
-    `<li><div class="top"><span class="n">${esc(g.item)}</span><span class="cnt">${g.n} 次・最近 ${esc(U.fd(g.last, true))}</span>` +
+    `<li><div class="top"><span class="n">${esc(g.item)}</span><span class="cnt">${g.n} ${showLast ? `次・最近 ${esc(U.fd(g.last, true))}` : '筆'}</span>` +
     `<b>${fmtAmt(g.sum)}</b></div><div class="bar"><i style="width:${Math.max(2, Math.round(g.sum / max * 100))}%"></i></div>` +
     `<div class="pct">${Math.round(g.sum / total * 100)}%</div></li>`).join('') + '</ul>';
 }

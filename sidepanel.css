@@ -119,10 +119,14 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .month { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--bg); min-width: 0; }
 .month header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .month h3 { margin: 0; font-size: 14px; white-space: nowrap; }
-.mtot { text-align: right; line-height: 1.2; }
+.mtot { display: flex; align-items: baseline; gap: 8px; line-height: 1.2; }
 .mtot b { font-size: 16px; font-variant-numeric: tabular-nums; }
-.mtot span { display: block; font-size: 11px; color: var(--muted); }
-.msub { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; color: var(--muted); margin: 4px 0 8px; font-variant-numeric: tabular-nums; }
+.mtot span { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 各分類小計：一格一張小卡，上面名稱、下面金額 */
+.msub { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 6px 0 8px; }
+.msub > div { display: flex; flex-direction: column; gap: 1px; padding: 4px 6px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); min-width: 0; }
+.msub span { font-size: 10px; color: var(--muted); }
+.msub b { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .mload { color: var(--muted); padding: 30px 0; text-align: center; }
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .cal .cw { text-align: center; font-size: 10px; color: var(--muted); padding-bottom: 2px; }
@@ -179,7 +183,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .daystate.unknown { color: var(--err); }
 .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .total {
-  display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px;
+  display: flex; justify-content: space-between; align-items: center; margin-top: 12px;
   padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
 }
 .total strong { font-size: 22px; font-variant-numeric: tabular-nums; }
@@ -567,8 +571,11 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .explist .del { border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 6px; }
 .explist .del:hover { background: var(--bg); color: var(--err); }
 .explist .del.confirm { font-size: 12px; color: var(--err); background: var(--err-bg); }
-.expadd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 8px; }
-.expadd #expItem { grid-column: 1 / -1; }
+.expadd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin-top: 8px; }
+.expadd input, .expadd select { height: 36px; box-sizing: border-box; }
+.expnewcat { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-top: 6px; }
+.expnewcat input { height: 36px; min-width: 0; }
+.explist .cat, .splist .cat { font-style: normal; font-size: 10px; padding: 0 5px; margin-right: 5px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); vertical-align: 1px; white-space: nowrap; }
 .expbox #expAdd { margin-top: 8px; }
 .expbox .explist { margin-top: 10px; }
 .expadd input, .expadd select { min-width: 0; width: 100%; }
