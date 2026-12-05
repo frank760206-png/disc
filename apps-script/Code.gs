@@ -24,6 +24,30 @@ const BLOCK_ROWS = 36;
 const BLOCK_COLS = 5;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+// ===================== 登入 =====================
+// 管理者用上面的 TOKEN（任何姓名都可以）。
+// 其他人在試算表的「使用者」分頁加一列：姓名、密碼；設定頁填一樣的姓名和密碼就能登入，填寫人會記成那個姓名。
+const USER_SHEET = '使用者';
+
+function checkLogin(data) {
+  const token = String(data.token || '');
+  if (token && token === TOKEN) return true;
+  const name = String(data.name || '').trim();
+  if (!token || !name) return false;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(USER_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(USER_SHEET);
+    sh.getRange(1, 1, 1, 3).setValues([['姓名', '密碼', '備註']]).setFontWeight('bold').setBackground('#eef2f7');
+    sh.setFrozenRows(1);
+    sh.getRange('B:B').setNumberFormat('@'); // 密碼存成文字（例如 0123 不會變成 123）
+    return false;
+  }
+  if (sh.getLastRow() < 2) return false;
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues()
+    .some(r => String(r[0]).trim() === name && String(r[1]) !== '' && String(r[1]) === token);
+}
+
 // 用瀏覽器開啟部署網址時顯示，方便確認有沒有部署成功
 function doGet() {
   return ContentService.createTextOutput('營業額記錄服務運作中');
@@ -34,10 +58,10 @@ function doPost(e) {
   lock.waitLock(20000);
   try {
     const data = JSON.parse(e.postData.contents || '{}');
-    if (data.token !== TOKEN) return json({ ok: false, error: '密碼錯誤，請檢查擴充功能設定' });
+    if (!checkLogin(data)) return json({ ok: false, error: '姓名或密碼錯誤，請檢查設定' });
 
     const action = data.action || 'add';
-    if (action === 'ping') return json({ ok: true, version: 13 });
+    if (action === 'ping') return json({ ok: true, version: 14 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
