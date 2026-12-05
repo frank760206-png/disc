@@ -11,12 +11,36 @@ let expected = null; // { cash, transfer, rows, missing } 或 { none: true }
 let filled = null;   // 營業額的填寫日期和填寫人 { at, by }
 let wageFilled = null;
 let wageOpen = false; // 排班薪資明細要不要展開（記住上次的選擇）
+let store = '';       // 目前在看哪間店（MC／QV）
 
-function start(s) {
+const stores = () => (U.prefs.stores && U.prefs.stores.length ? U.prefs.stores : ['MC', 'QV']);
+
+// 上方的店切換：MC 藍色、QV 黃色，整頁的主色跟著換
+function renderStores() {
+  if (!stores().includes(store)) store = stores()[0];
+  $('revStore').innerHTML = stores().map(c => `<button type="button" data-store="${esc(c)}" class="${c === store ? 'on' : ''}">${esc(c)}</button>`).join('');
+  $('rev').dataset.store = store;
+  $('expStore').innerHTML = `<option value="">共用</option>` + stores().map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  $('expStore').value = store;
+  Months.setStore(store);
+}
+
+function switchStore(c) {
+  if (c === store) return;
+  store = c;
+  chrome.storage.local.set({ revStore: store });
+  renderStores();
+  setDate($('date').value || todayStr());
+}
+
+async function start(s) {
   settings = s;
   renderWho();
+  if (!store) { const v = await chrome.storage.local.get(['revStore']); store = v.revStore || ''; }
+  renderStores();
   if (!bound) {
     bound = true;
+    $('revStore').addEventListener('click', e => { const b = e.target.closest('button[data-store]'); if (b) switchStore(b.dataset.store); });
     REV.forEach(id => $(id).addEventListener('input', updateTotal));
     WAGE.forEach(id => {
       $(id).addEventListener('input', renderWageCheck);
@@ -115,7 +139,7 @@ async function setDate(d) {
 
   const seq = ++daySeq;
   const [day, sched] = await Promise.allSettled([
-    Api.call({ action: 'get', date: d }, settings),
+    Api.call({ action: 'get', date: d, store }, settings),
     Api.call({ action: 'schedule.get', weekStart: d }, settings)
   ]);
   if (seq !== daySeq) return;
@@ -170,8 +194,9 @@ function setDayState(state, err) {
 // ---------- 和排班比對薪資 ----------
 function calcExpected(d, r) {
   const staff = new Map((r.staff || []).map(p => [p.name, p]));
-  const shifts = (r.shifts || []).filter(s => s.date === d);
-  if (!shifts.length) return { none: true };
+  // 只算這間店的班（舊的班沒有店，當成第一間店）
+  const shifts = (r.shifts || []).filter(s => s.date === d && (s.store || stores()[0]) === store);
+  if (!shifts.length) return { none: true, store };
   const per = new Map();
   shifts.forEach(s => per.set(s.name, (per.get(s.name) || 0) + toMin(s.end) - toMin(s.start)));
   const out = { cash: 0, transfer: 0, rows: [], missing: [] };
@@ -203,7 +228,7 @@ function renderWageCheck(state) {
   box.className = 'wagecheck';
   if (state === 'loading') { box.classList.add('muted'); box.textContent = '讀取這天的排班…'; return; }
   if (state === 'error' || !expected) { box.classList.add('muted'); box.textContent = '讀不到排班資料，無法比對'; return; }
-  if (expected.none) { box.classList.add('muted'); box.textContent = '這天沒有排班，無法比對薪資'; return; }
+  if (expected.none) { box.classList.add('muted'); box.textContent = `這天 ${store} 沒有排班，無法比對薪資`; return; }
 
   const vc = $('wage').value.trim(), vt = $('wageTr').value.trim();
   const same = (v, e) => (v === '' ? !e : Math.abs(Number(v) - e) < 0.005);
@@ -258,9 +283,9 @@ async function submitRev(force) {
   btn.disabled = true; btn.textContent = '送出中…';
   $('revMsg').hidden = true;
   try {
-    const r = await Api.call({ action: 'add', part: 'rev', date: d, ...a, note: $('note').value.trim(), force: force || existRev }, settings);
+    const r = await Api.call({ action: 'add', part: 'rev', store, date: d, ...a, note: $('note').value.trim(), force: force || existRev }, settings);
     if (r.ok) {
-      let html = `已${existRev ? '更新' : '寫入'} ${esc(U.fdw(d))} 的營業額，收入合計 ${money(r.income)}`;
+      let html = `已${existRev ? '更新' : '寫入'} ${esc(store)} ${esc(U.fdw(d))} 的營業額，收入合計 ${money(r.income)}`;
       if (r.created) html += `<br>已自動新增「${esc(r.month)}」月份表`;
       showMsg('revMsg', 'ok', html);
       existRev = true;
@@ -269,7 +294,7 @@ async function submitRev(force) {
       Months.reload(d);
     } else if (r.duplicate) {
       const e = r.existing || {};
-      showMsg('revMsg', 'warn', `${esc(U.fdw(d))} 已經有營業額：Eftpos ${show(e.eftpos)}、Cash ${show(e.cash)}、外送 ${show(e.delivery)}。要用這次的數字覆蓋嗎？` +
+      showMsg('revMsg', 'warn', `${esc(store)} ${esc(U.fdw(d))} 已經有營業額：Eftpos ${show(e.eftpos)}、Cash ${show(e.cash)}、外送 ${show(e.delivery)}。要用這次的數字覆蓋嗎？` +
         `<div class="btns"><button type="button" class="primary" id="revYes">覆蓋</button><button type="button" class="ghost" id="revNo">取消</button></div>`);
       $('revYes').onclick = () => submitRev(true);
       $('revNo').onclick = () => ($('revMsg').hidden = true);
@@ -294,18 +319,18 @@ async function submitWage(force) {
   $('wageMsg').hidden = true;
   try {
     const r = await Api.call({
-      action: 'add', part: 'wage', date: d, wageCash: a.wage, wageTransfer: a.wageTr, force: force || existWage,
+      action: 'add', part: 'wage', store, date: d, wageCash: a.wage, wageTransfer: a.wageTr, force: force || existWage,
       expectedWage: expected && !expected.none ? expected.cash : ''
     }, settings);
     if (r.ok) {
-      showMsg('wageMsg', 'ok', `已${existWage ? '更新' : '寫入'} ${esc(U.fdw(d))} 的薪資：現金 ${money(r.wageCash)}、轉帳 ${money(r.wageTransfer)}`);
+      showMsg('wageMsg', 'ok', `已${existWage ? '更新' : '寫入'} ${esc(store)} ${esc(U.fdw(d))} 的薪資：現金 ${money(r.wageCash)}、轉帳 ${money(r.wageTransfer)}`);
       existWage = true;
       wageFilled = { at: nowStamp(), by: settings.name };
       renderWho();
       Months.reload(d);
     } else if (r.duplicate) {
       const e = r.existing || {};
-      showMsg('wageMsg', 'warn', `${esc(U.fdw(d))} 已經有薪資：現金 ${show(e.wageCash)}、轉帳 ${show(e.wageTransfer)}。要覆蓋嗎？` +
+      showMsg('wageMsg', 'warn', `${esc(store)} ${esc(U.fdw(d))} 已經有薪資：現金 ${show(e.wageCash)}、轉帳 ${show(e.wageTransfer)}。要覆蓋嗎？` +
         `<div class="btns"><button type="button" class="primary" id="wageYes">覆蓋</button><button type="button" class="ghost" id="wageNo">取消</button></div>`);
       $('wageYes').onclick = () => submitWage(true);
       $('wageNo').onclick = () => ($('wageMsg').hidden = true);
@@ -357,7 +382,7 @@ function renderExpenses(r) {
   const items = (r && r.items) || [];
   $('expTotal').textContent = fmtAmt(r ? r.total : 0);
   $('expList').innerHTML = items.length
-    ? items.map(x => `<li><span class="n">${x.cat ? `<i class="cat">${esc(x.cat)}</i>` : ''}${esc(x.item)}</span><span class="p">${esc(x.pay)}</span>` +
+    ? items.map(x => `<li><span class="n"><i class="st" data-st="${esc(x.store || '')}">${esc(x.store || '共用')}</i>${x.cat ? `<i class="cat">${esc(x.cat)}</i>` : ''}${esc(x.item)}</span><span class="p">${esc(x.pay)}</span>` +
         `<span class="a">${fmtAmt(x.amount)}</span><button type="button" class="del" data-id="${esc(x.id)}" title="刪除這筆" aria-label="刪除 ${esc(x.item)}">×</button></li>`).join('')
     : `<li class="empty">${r ? '這天還沒有支出' : '讀取中…'}</li>`;
 }
@@ -393,7 +418,7 @@ async function addExpense() {
   const d = $('date').value, btn = $('expAdd');
   btn.disabled = true; btn.textContent = '存檔中…';
   try {
-    const r = await Api.call({ action: 'expense.add', date: d, item, amount, pay: $('expPay').value, cat }, settings);
+    const r = await Api.call({ action: 'expense.add', date: d, item, amount, pay: $('expPay').value, cat, store: $('expStore').value }, settings);
     if (!r.ok) throw new Error(r.error || '新增失敗');
     if (d === $('date').value) renderExpenses(r);
     $('expItem').value = ''; $('expAmt').value = '';

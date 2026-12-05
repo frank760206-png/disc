@@ -11,6 +11,7 @@
 const TOKEN = '請改成你自己的密碼';
 
 const MAIN_SHEET = '工作表1';
+const MAIN_STORE = 'MC'; // 工作表1 是 MC 的營業額；其他店各用一個同名分頁（例如「QV」），格式跟工作表1 一樣
 const LOG_SHEET = '更動紀錄';
 const LOG_HEADERS = ['送出時間', '填寫人', '營業日期', '動作', 'Card', 'Cash', 'Panda', 'Wage',
   '收入合計', '寫入位置', '覆蓋前的值（Card/Cash/Panda/Wage）', '備註', '排班應付現金薪資'];
@@ -36,7 +37,7 @@ function doPost(e) {
     if (data.token !== TOKEN) return json({ ok: false, error: '密碼錯誤，請檢查擴充功能設定' });
 
     const action = data.action || 'add';
-    if (action === 'ping') return json({ ok: true, version: 12 });
+    if (action === 'ping') return json({ ok: true, version: 13 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
@@ -75,14 +76,30 @@ function parseDay(date) {
 }
 
 // 讀某一天已經填的數字
+// 這間店的月份表分頁；create 時找不到就新建（月份表之後再從工作表1 複製格式）
+function storeName(v) {
+  const s = String(v || '').trim();
+  return s || MAIN_STORE;
+}
+function storeSheetName(store) {
+  return storeName(store) === MAIN_STORE ? MAIN_SHEET : storeName(store);
+}
+function storeSheet(ss, store, create) {
+  const name = storeSheetName(store);
+  let sh = ss.getSheetByName(name);
+  if (!sh && create && name !== MAIN_SHEET) sh = ss.insertSheet(name);
+  return sh;
+}
+
 function getDay(data) {
   const date = String(data.date || '');
   parseDay(date);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(MAIN_SHEET);
-  if (!sheet) return { ok: false, error: `找不到「${MAIN_SHEET}」分頁` };
-  const pos = findDateCell(sheet, date, ss.getSpreadsheetTimeZone());
-  if (!pos) return { ok: true, exists: false };
+  const store = storeName(data.store);
+  const sheet = storeSheet(ss, store, false);
+  if (!sheet) return store === MAIN_STORE ? { ok: false, error: `找不到「${MAIN_SHEET}」分頁` } : { ok: true, exists: false, existsRev: false, existsWage: false };
+  const pos = sheet.getLastRow() ? findDateCell(sheet, date, ss.getSpreadsheetTimeZone()) : null;
+  if (!pos) return { ok: true, exists: false, existsRev: false, existsWage: false };
   const v = sheet.getRange(pos.row, pos.col + 1, 1, 4).getValues()[0];
   const exists = v.some(x => x !== '' && x !== null);
   const out = { ok: true, exists, card: v[0], cash: v[1], panda: v[2], wage: v[3] };
@@ -90,7 +107,7 @@ function getDay(data) {
   out.existsRev = [v[0], v[1], v[2]].some(x => x !== '' && x !== null);
   out.existsWage = v[3] !== '' && v[3] !== null;
   // 明細：有的話用明細的各欄位，沒有的話（舊資料）把 Card 當 Eftpos、Panda 當 Panda
-  const det = findDetail(ss, date);
+  const det = findDetail(ss, date, store);
   if (det) {
     REV_FIELDS.forEach(f => (out[f[0]] = det.v[DCOL(f[1])]));
     out.note = det.v[DCOL('備註')];
@@ -104,8 +121,8 @@ function getDay(data) {
   } else {
     out.eftpos = v[0]; out.panda = v[2]; out.wageCash = v[3]; out.wageTransfer = '';
   }
-  // 沒有明細時間的舊資料：從「更動紀錄」找最後一次送出
-  if (exists && !out.filledAt) {
+  // 沒有明細時間的舊資料：從「更動紀錄」找最後一次送出（只有 MC 有舊資料）
+  if (exists && !out.filledAt && store === MAIN_STORE) {
     const log = ss.getSheetByName(LOG_SHEET);
     if (log && log.getLastRow() > 1) {
       const rows = log.getRange(2, 1, log.getLastRow() - 1, 3).getValues();
@@ -126,8 +143,9 @@ function revenueRange(data) {
   const from = String(data.from || ''), to = String(data.to || '');
   parseDay(from); parseDay(to);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(MAIN_SHEET);
-  if (!sheet) return { ok: false, error: `找不到「${MAIN_SHEET}」分頁` };
+  const store = storeName(data.store);
+  const sheet = storeSheet(ss, store, false);
+  if (!sheet) return store === MAIN_STORE ? { ok: false, error: `找不到「${MAIN_SHEET}」分頁` } : { ok: true, days: {} };
   const tz = ss.getSpreadsheetTimeZone();
   const values = sheet.getDataRange().getValues();
   const days = {};
@@ -154,26 +172,35 @@ const REV_FIELDS = [['eftpos', 'Eftpos'], ['cash', 'Cash'], ['panda', 'Panda'], 
 const DELIVERY_KEYS = ['panda', 'pandaPay', 'uber', 'doordash'];
 const DETAIL_SHEET = '營業額明細';
 const DETAIL_HEADERS = ['營業日期'].concat(REV_FIELDS.map(f => f[1]), ['收入合計', '現金薪資', '轉帳薪資', '備註',
-  '營業額填寫人', '營業額更新時間', '薪資填寫人', '薪資更新時間']);
+  '營業額填寫人', '營業額更新時間', '薪資填寫人', '薪資更新時間', '店']);
 const DCOL = h => DETAIL_HEADERS.indexOf(h); // 欄位在明細列裡的位置（0 起算）
 
 function getDetailSheet(ss) {
-  return ss.getSheetByName(DETAIL_SHEET) || getTableSheet(ss, DETAIL_SHEET, DETAIL_HEADERS, [1]);
+  const sh = ss.getSheetByName(DETAIL_SHEET);
+  if (!sh) return getTableSheet(ss, DETAIL_SHEET, DETAIL_HEADERS, [1]);
+  // 舊版的明細分頁補上「店」欄
+  if (sh.getRange(1, DETAIL_HEADERS.length).getValue() === '') sh.getRange(1, DETAIL_HEADERS.length).setValue('店').setFontWeight('bold');
+  return sh;
 }
 
-function findDetail(ss, date) {
+// 一天一間店一列；舊資料沒有「店」的當成 MC
+function findDetail(ss, date, store) {
   const sh = ss.getSheetByName(DETAIL_SHEET);
   if (!sh || sh.getLastRow() < 2) return null;
+  const st = storeName(store);
   const rows = sh.getRange(2, 1, sh.getLastRow() - 1, DETAIL_HEADERS.length).getValues();
-  for (let i = 0; i < rows.length; i++) if (fmtDate(rows[i][0]) === date) return { row: i + 2, v: rows[i] };
+  for (let i = 0; i < rows.length; i++) {
+    if (fmtDate(rows[i][0]) === date && storeName(rows[i][DCOL('店')]) === st) return { row: i + 2, v: rows[i] };
+  }
   return null;
 }
 
 // 更新明細列裡指定的欄位，其他欄位保留
-function upsertDetail(ss, date, fields) {
+function upsertDetail(ss, date, store, fields) {
   const sh = getDetailSheet(ss);
-  const hit = findDetail(ss, date);
+  const hit = findDetail(ss, date, store);
   const v = hit ? hit.v.slice() : DETAIL_HEADERS.map((h, i) => (i === 0 ? date : ''));
+  v[DCOL('店')] = storeName(store);
   Object.keys(fields).forEach(h => { v[DCOL(h)] = fields[h]; });
   if (hit) sh.getRange(hit.row, 1, 1, v.length).setValues([v]);
   else sh.appendRow(v);
@@ -186,7 +213,7 @@ function fmtStamp(d, tz) {
 // 找日期格；找不到就建立該月份的表
 function dayCell(ss, sheet, date, d) {
   const tz = ss.getSpreadsheetTimeZone();
-  let pos = findDateCell(sheet, date, tz);
+  let pos = sheet.getLastRow() ? findDateCell(sheet, date, tz) : null;
   let created = false;
   if (!pos) {
     const first = createMonthBlock(sheet, d.y, d.mon, tz);
@@ -207,7 +234,8 @@ function addRevenue(data, d, name) {
   const income = vals.reduce((a, n) => a + n, 0);
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(MAIN_SHEET);
+  const store = storeName(data.store);
+  const sheet = storeSheet(ss, store, true);
   if (!sheet) return { ok: false, error: `找不到「${MAIN_SHEET}」分頁` };
   const { pos, created } = dayCell(ss, sheet, date, d);
   const target = sheet.getRange(pos.row, pos.col + 1, 1, 3);
@@ -221,12 +249,12 @@ function addRevenue(data, d, name) {
   const note = safe(String(data.note || ''));
   const fields = { '收入合計': income, '備註': note, '營業額填寫人': safe(name), '營業額更新時間': new Date() };
   REV_FIELDS.forEach(f => (fields[f[1]] = by[f[0]] || ''));
-  upsertDetail(ss, date, fields);
+  upsertDetail(ss, date, store, fields);
   const detail = REV_FIELDS.filter(f => by[f[0]]).map(f => `${f[1]} ${by[f[0]]}`).join('、');
   getLogSheet(ss).appendRow([
-    new Date(), safe(name), date, (hasExisting ? '覆蓋' : '新增') + '營業額',
+    new Date(), safe(name), date, (hasExisting ? '覆蓋' : '新增') + `營業額（${store}）`,
     by.eftpos, by.cash, delivery, '', income,
-    `${MAIN_SHEET}!${cell}`,
+    `${sheet.getName()}!${cell}`,
     hasExisting ? existing.map(v => (v === '' ? '-' : v)).join(' / ') : '',
     [detail, note].filter(Boolean).join('｜'), ''
   ]);
@@ -241,24 +269,25 @@ function addWage(data, d, name) {
   if (!cashW && !trW) return { ok: false, error: '請填現金或轉帳薪資' };
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(MAIN_SHEET);
+  const store = storeName(data.store);
+  const sheet = storeSheet(ss, store, true);
   if (!sheet) return { ok: false, error: `找不到「${MAIN_SHEET}」分頁` };
   const { pos, created } = dayCell(ss, sheet, date, d);
   const target = sheet.getRange(pos.row, pos.col + 4);
   const old = target.getValue();
-  const det = findDetail(ss, date);
+  const det = findDetail(ss, date, store);
   const oldTr = det ? det.v[DCOL('轉帳薪資')] : '';
   const hasExisting = (old !== '' && old !== null) || (oldTr !== '' && oldTr !== null);
   if (hasExisting && !data.force) {
     return { ok: false, duplicate: true, existing: { wageCash: old, wageTransfer: oldTr } };
   }
   target.setValue(cashW || '');
-  upsertDetail(ss, date, { '現金薪資': cashW || '', '轉帳薪資': trW || '', '薪資填寫人': safe(name), '薪資更新時間': new Date() });
+  upsertDetail(ss, date, store, { '現金薪資': cashW || '', '轉帳薪資': trW || '', '薪資填寫人': safe(name), '薪資更新時間': new Date() });
   const expected = data.expectedWage === '' || data.expectedWage == null ? '' : toNum(data.expectedWage);
   getLogSheet(ss).appendRow([
-    new Date(), safe(name), date, (hasExisting ? '覆蓋' : '新增') + '薪資',
+    new Date(), safe(name), date, (hasExisting ? '覆蓋' : '新增') + `薪資（${store}）`,
     '', '', '', cashW, '',
-    `${MAIN_SHEET}!${target.getA1Notation()}`,
+    `${sheet.getName()}!${target.getA1Notation()}`,
     hasExisting ? `${old === '' ? '-' : old} / 轉帳 ${oldTr === '' ? '-' : oldTr}` : '',
     trW ? `轉帳薪資 ${trW}` : '', isNaN(expected) ? '' : expected
   ]);
@@ -353,19 +382,26 @@ function findTemplate(sheet, tz) {
 
 // 複製範本到最右邊，改成指定年月；回傳新表「1 號」日期格的位置
 function createMonthBlock(sheet, y, mon, tz) {
-  const t = findTemplate(sheet, tz);
+  // 新店的分頁還沒有月份表時，從工作表1 複製格式
+  let tpl = sheet, t = sheet.getLastRow() ? findTemplate(sheet, tz) : null;
+  if (!t && sheet.getName() !== MAIN_SHEET) {
+    tpl = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(MAIN_SHEET);
+    t = tpl && findTemplate(tpl, tz);
+  }
   if (!t) throw new Error(`「${MAIN_SHEET}」裡找不到可以當範本的月份表（需要有 1 號、2 號的日期格）`);
 
   const top = t.row - TITLE_OFFSET;
   if (top < 1) throw new Error('範本月份表的位置不符合預期');
-  const newCol = sheet.getLastColumn() + 2; // 跟前一個表空一欄
+  const newCol = sheet.getLastColumn() ? sheet.getLastColumn() + 2 : t.col; // 跟前一個表空一欄；新分頁放在跟工作表1 一樣的位置
   const need = newCol + BLOCK_COLS - 1 - sheet.getMaxColumns();
   if (need > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), need);
+  const needRows = top + BLOCK_ROWS - 1 - sheet.getMaxRows();
+  if (needRows > 0) sheet.insertRowsAfter(sheet.getMaxRows(), needRows);
 
-  const src = sheet.getRange(top, t.col, BLOCK_ROWS, BLOCK_COLS);
+  const src = tpl.getRange(top, t.col, BLOCK_ROWS, BLOCK_COLS);
   const dst = sheet.getRange(top, newCol, BLOCK_ROWS, BLOCK_COLS);
   src.copyTo(dst); // 格式、框線、合併儲存格、加總公式一起複製
-  for (let i = 0; i < BLOCK_COLS; i++) sheet.setColumnWidth(newCol + i, sheet.getColumnWidth(t.col + i));
+  for (let i = 0; i < BLOCK_COLS; i++) sheet.setColumnWidth(newCol + i, tpl.getColumnWidth(t.col + i));
 
   sheet.getRange(top, newCol).setValue(`${MONTHS[mon - 1]} ${y}`);
   const daysInMonth = new Date(y, mon, 0).getDate();
@@ -740,7 +776,7 @@ function col(n) {
 // ===================== 材料支出 =====================
 
 const EXPENSE_SHEET = '支出';
-const EXPENSE_HEADERS = ['日期', '項目', '金額', '付款方式', '填寫人', '記錄時間', 'ID', '分類'];
+const EXPENSE_HEADERS = ['日期', '項目', '金額', '付款方式', '填寫人', '記錄時間', 'ID', '分類', '店'];
 const EXPENSE_CATS = ['材料', '設備']; // 預設分類，使用者可以再新增
 
 function getExpenseSheet(ss, create) {
@@ -748,6 +784,7 @@ function getExpenseSheet(ss, create) {
   if (s) {
     // 舊版的支出分頁補上「分類」欄
     if (s.getRange(1, 8).getValue() === '') s.getRange(1, 8).setValue('分類').setFontWeight('bold');
+    if (s.getRange(1, 9).getValue() === '') s.getRange(1, 9).setValue('店').setFontWeight('bold');
     return s;
   }
   if (!create) return null;
@@ -759,7 +796,7 @@ function getExpenseSheet(ss, create) {
 function expenseRows(sheet) {
   return readRows(sheet, EXPENSE_HEADERS.length).map((r, i) => ({
     row: i + 2, date: fmtDate(r[0]), item: String(r[1]), amount: toNum(r[2]),
-    pay: String(r[3]), name: String(r[4]), id: String(r[6]), cat: String(r[7] || '')
+    pay: String(r[3]), name: String(r[4]), id: String(r[6]), cat: String(r[7] || ''), store: String(r[8] || '')
   }));
 }
 
@@ -815,7 +852,8 @@ function expenseAdd(data) {
   const sheet = getExpenseSheet(ss, true);
   const id = Utilities.getUuid().slice(0, 8);
   const cat = String(data.cat || '').trim().slice(0, 20);
-  sheet.appendRow([date, safe(item), amount, pay, safe(String(data.name || '')), new Date(), id, safe(cat)]);
+  const store = String(data.store || '').trim().slice(0, 20); // 空白＝共用
+  sheet.appendRow([date, safe(item), amount, pay, safe(String(data.name || '')), new Date(), id, safe(cat), safe(store)]);
   return expenseList({ date });
 }
 

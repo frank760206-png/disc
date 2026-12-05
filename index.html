@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icons/icon180.png">
   <link rel="icon" href="icons/icon192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="sidepanel.css?v=11">
+  <link rel="stylesheet" href="sidepanel.css?v=12">
   <link rel="stylesheet" href="mobile.css?v=3">
 </head>
 <body>
@@ -148,6 +148,7 @@
   <section id="rev" class="rev" hidden>
    <div class="revwrap">
     <form id="revForm" novalidate>
+      <div class="seg storesw" id="revStore" role="tablist" aria-label="店"></div>
       <div class="datenav">
         <button type="button" id="revPrev" class="icon" title="前一天" aria-label="前一天">‹</button>
         <span class="datewrap">
@@ -198,6 +199,7 @@
           <select id="expCat" aria-label="分類"></select>
           <input id="expAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="金額" aria-label="支出金額">
           <select id="expPay" aria-label="付款方式"><option>現金</option><option>刷卡</option><option>轉帳</option></select>
+          <select id="expStore" aria-label="哪間店"></select>
         </div>
         <div class="expnewcat" id="expNewCat" hidden>
           <input id="expCatName" type="text" maxlength="20" placeholder="新分類名稱，例如 包材" aria-label="新分類名稱">
@@ -327,9 +329,9 @@
   <script src="chrome-shim.js"></script>
   <script src="util.js"></script>
   <script src="api.js"></script>
-  <script src="revenue.js?v=9"></script>
-  <script src="months.js?v=7"></script>
-  <script src="spend.js?v=5"></script>
+  <script src="revenue.js?v=10"></script>
+  <script src="months.js?v=8"></script>
+  <script src="spend.js?v=6"></script>
   <script src="loan.js?v=6"></script>
   <script src="schedule.js?v=3"></script>
   <script src="app.js?v=5"></script>

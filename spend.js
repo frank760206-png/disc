@@ -96,7 +96,7 @@ function renderByDate(items) {
   return Object.keys(days).sort().reverse().map(d => {
     const list = days[d], sum = list.reduce((a, x) => a + x.amount, 0);
     return `<section class="spday"><h3><span>${esc(U.fdw(d))}</span><b>${fmtAmt(sum)}</b></h3><ul class="explist">` +
-      list.map(x => `<li><span class="n">${x.cat ? `<i class="cat">${esc(x.cat)}</i>` : ''}${esc(x.item)}</span><span class="p">${esc(x.pay)}</span>` +
+      list.map(x => `<li><span class="n"><i class="st" data-st="${esc(x.store || '')}">${esc(x.store || '共用')}</i>${x.cat ? `<i class="cat">${esc(x.cat)}</i>` : ''}${esc(x.item)}</span><span class="p">${esc(x.pay)}</span>` +
         `<span class="a">${fmtAmt(x.amount)}</span><button type="button" class="del" data-id="${esc(x.id)}" title="刪除這筆" aria-label="刪除 ${esc(x.item)}">×</button></li>`).join('') +
       '</ul></section>';
   }).join('');

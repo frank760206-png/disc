@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const { pad, addDays, todayStr, wd, money, esc } = U;
 const M = {
-  settings: null, onPick: null, end: null, count: 3, mode: 'cal', selected: null,
+  settings: null, onPick: null, end: null, count: 3, mode: 'cal', selected: null, store: '',
   cache: {}, loading: new Set(), seq: 0, bound: false
 };
 
@@ -58,11 +58,12 @@ async function load(force) {
   const from = monthStart(need[0]);
   const last = need[need.length - 1];
   const to = `${last}-${pad(monthDays(last))}`;
-  const seq = ++M.seq;
+  const seq = ++M.seq, store = M.store;
   need.forEach(k => M.loading.add(k));
   render();
   try {
-    const r = await Api.call({ action: 'revenue.range', from, to }, M.settings);
+    const r = await Api.call({ action: 'revenue.range', from, to, store }, M.settings);
+    if (store !== M.store) return; // 讀的時候已經切到別間店
     if (!r.ok) throw new Error(r.error || '讀取失敗');
     need.forEach(k => (M.cache[k] = {}));
     Object.entries(r.days || {}).forEach(([d, v]) => { if (M.cache[ym(d)]) M.cache[ym(d)][d] = v; });
@@ -73,6 +74,15 @@ async function load(force) {
     need.forEach(k => M.loading.delete(k));
     if (seq === M.seq || !M.loading.size) render();
   }
+}
+
+// 切換店：清掉快取重新讀
+function setStore(store) {
+  if (store === M.store) return;
+  M.store = store;
+  M.cache = {};
+  M.loading.clear();
+  if (M.end) { render(); load(); }
 }
 
 // 左邊選了某一天：如果不在畫面上，就把那個月移進來
@@ -176,5 +186,5 @@ function table(k) {
   </table></div>`;
 }
 
-window.Months = { start, select, reload, render };
+window.Months = { setStore, start, select, reload, render };
 })();

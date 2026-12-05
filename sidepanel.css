@@ -747,3 +747,24 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .revbox .inl label { width: 5.6em; font-size: 13px; white-space: nowrap; }
 .revbox .row2.inline { row-gap: 8px; }
 .revbox .row2.inline:first-child { margin-top: 0; }
+
+/* ---------- 營業額頁：店切換（MC 藍、QV 黃），整頁主色跟著店換 ---------- */
+:root { --mc: #2563eb; --mc-fg: #ffffff; --qv: #e0a800; --qv-fg: #1f1a00; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --mc: #5b8def; --mc-fg: #0b1220; --qv: #f2c230; --qv-fg: #1f1a00; } }
+:root[data-theme="dark"] { --mc: #5b8def; --mc-fg: #0b1220; --qv: #f2c230; --qv-fg: #1f1a00; }
+#rev[data-store="MC"] { --accent: var(--mc); --accent-fg: var(--mc-fg); }
+#rev[data-store="QV"] { --accent: var(--qv); --accent-fg: var(--qv-fg); }
+.storesw { display: flex; width: 100%; margin-bottom: 10px; }
+.storesw button { flex: 1; padding: 7px 0; font-size: 14px; letter-spacing: .04em; }
+.storesw button[data-store="MC"].on { background: var(--mc); color: var(--mc-fg); }
+.storesw button[data-store="QV"].on { background: var(--qv); color: var(--qv-fg); }
+#rev .revbox { border-top: 3px solid var(--accent); }
+.explist .st, .splist .st { font-style: normal; font-size: 10px; padding: 0 5px; margin-right: 4px; border-radius: 4px; white-space: nowrap; vertical-align: 1px;
+  border: 1px solid var(--line-strong); color: var(--muted); }
+.explist .st[data-st="MC"], .splist .st[data-st="MC"] { border-color: var(--mc); color: var(--mc); }
+.explist .st[data-st="QV"], .splist .st[data-st="QV"] { border-color: var(--qv); color: var(--qv); }
+.expadd #expStore { grid-column: 1 / -1; }
+/* 月份卡片太窄時（筆電一次看三個月），小計改成兩欄 */
+.month { container-type: inline-size; }
+.msub b { white-space: nowrap; }
+@container (max-width: 340px) { .msub { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
