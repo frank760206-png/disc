@@ -725,3 +725,13 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .wdetail { margin-top: 6px; }
 .wdetail summary { cursor: pointer; color: var(--muted); font-size: 12px; list-style-position: inside; }
 .wdetail[open] summary { margin-bottom: 2px; }
+
+/* 營業額卡片：收緊間距 */
+.daystate:empty { display: none; }
+.datenav + .daystate:empty + .revbox, .revbox:first-of-type { margin-top: 10px; }
+.revbox .row2 { row-gap: 8px; }
+.revbox .row2 label { margin: 0 0 3px; }
+.row2.delivery { margin-top: 8px; padding-top: 8px; }
+.revbox .total { margin-top: 10px; }
+.revbox > label[for="note"] { margin-top: 8px; }
+.revbox .primary.wide { margin-top: 10px; }
