@@ -714,3 +714,14 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .wtable .pm.tr { color: var(--accent); }
 .wtable tfoot tr:first-child td { border-top: 1px solid var(--line-strong); }
 .wtable th:nth-child(4), .wtable td:nth-child(4) { text-align: center; }
+
+/* 外送 2×2；薪資的「現金／轉帳」標籤放在格子左邊 */
+.row2.delivery { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line-strong); }
+.row2.inline { margin-top: 8px; }
+.inl { display: flex; align-items: center; gap: 8px; }
+.inl label { margin: 0; flex: none; font-size: 13px; color: var(--fg); }
+.inl input { flex: 1; min-width: 0; }
+/* 排班薪資明細可以收合 */
+.wdetail { margin-top: 6px; }
+.wdetail summary { cursor: pointer; color: var(--muted); font-size: 12px; list-style-position: inside; }
+.wdetail[open] summary { margin-bottom: 2px; }

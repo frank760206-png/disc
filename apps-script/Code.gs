@@ -150,8 +150,8 @@ function revenueRange(data) {
 // 工作表1 的月份表格式不動：Card 欄放 Eftpos、Cash 欄放現金、Panda 欄放所有外送的合計、Wage 欄放現金薪資。
 // 每個欄位的細項另外記在「營業額明細」，一天一列。
 const REV_FIELDS = [['eftpos', 'Eftpos'], ['cash', 'Cash'], ['panda', 'Panda'], ['pandaPay', 'Panda pay'], ['uber', 'Uber'],
-  ['doordash', 'Doordash'], ['freeCake', 'Panda free cake'], ['duck', 'Duck shop']];
-const DELIVERY_KEYS = ['panda', 'pandaPay', 'uber', 'doordash', 'freeCake', 'duck'];
+  ['doordash', 'Doordash']];
+const DELIVERY_KEYS = ['panda', 'pandaPay', 'uber', 'doordash'];
 const DETAIL_SHEET = '營業額明細';
 const DETAIL_HEADERS = ['營業日期'].concat(REV_FIELDS.map(f => f[1]), ['收入合計', '現金薪資', '轉帳薪資', '備註',
   '營業額填寫人', '營業額更新時間', '薪資填寫人', '薪資更新時間']);

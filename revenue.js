@@ -4,12 +4,13 @@
 (() => {
 const $ = id => document.getElementById(id);
 const { addDays, todayStr, toMin, hrs, money, esc } = U;
-const REV = ['eftpos', 'cash', 'panda', 'pandaPay', 'uber', 'doordash', 'freeCake', 'duck'];
+const REV = ['eftpos', 'cash', 'panda', 'pandaPay', 'uber', 'doordash'];
 const WAGE = ['wage', 'wageTr'];
 let settings, bound = false, existRev = false, existWage = false, daySeq = 0, expSeq = 0;
 let expected = null; // { cash, transfer, rows, missing } 或 { none: true }
 let filled = null;   // 營業額的填寫日期和填寫人 { at, by }
 let wageFilled = null;
+let wageOpen = false; // 排班薪資明細要不要展開（記住上次的選擇）
 
 function start(s) {
   settings = s;
@@ -54,7 +55,18 @@ function start(s) {
     $('expCatSave').onclick = addCat;
     $('expCatCancel').onclick = () => { $('expNewCat').hidden = true; renderCats(); };
     $('expCatName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCat(); } });
-    chrome.storage.local.get(['expCat']).then(v => { if (v.expCat) { lastCat = v.expCat; renderCats(); } });
+    chrome.storage.local.get(['expCat', 'wageOpen']).then(v => {
+      if (v.expCat) { lastCat = v.expCat; renderCats(); }
+      wageOpen = !!v.wageOpen;
+      const det = $('wageCheck').querySelector('details');
+      if (det) det.open = wageOpen;
+    });
+    // 收合／展開排班薪資明細
+    $('wageCheck').addEventListener('toggle', e => {
+      if (e.target.tagName !== 'DETAILS') return;
+      wageOpen = e.target.open;
+      chrome.storage.local.set({ wageOpen });
+    }, true);
   }
   renderCats();
   Months.start(settings, setDate);
@@ -197,7 +209,7 @@ function renderWageCheck(state) {
   const vc = $('wage').value.trim(), vt = $('wageTr').value.trim();
   const same = (v, e) => (v === '' ? !e : Math.abs(Number(v) - e) < 0.005);
   const allOk = same(vc, expected.cash) && same(vt, expected.transfer);
-  const fill = allOk ? '' : `<button type="button" id="wageFill" class="fill">帶入排班金額</button>`;
+  const fill = allOk ? '' : `<button type="button" id="wageFill" class="fill">帶入金額</button>`;
   const line = `<div class="wcmp"><span>現金 ${cmp(vc, expected.cash)}</span><span>轉帳 ${cmp(vt, expected.transfer)}</span>${fill}</div>`;
   let table = '';
   if (expected.rows.length) {
@@ -208,7 +220,9 @@ function renderWageCheck(state) {
   const miss = expected.missing.length ? `<span class="miss">沒填時薪，未計入：${esc(expected.missing.join('、'))}</span>` : '';
   if (allOk && (vc !== '' || vt !== '')) box.classList.add('ok');
   else if ((vc !== '' || vt !== '') && !allOk) box.classList.add('warn');
-  box.innerHTML = line + `<div class="detail">${table}${miss}</div>`;
+  box.innerHTML = line + (table
+    ? `<details class="wdetail"${wageOpen ? ' open' : ''}><summary>排班薪資明細（現金 $${money(expected.cash)}・轉帳 $${money(expected.transfer)}）</summary><div class="detail">${table}${miss}</div></details>`
+    : `<div class="detail">${miss}</div>`);
 }
 
 // ---------- 送出 ----------
