@@ -25,7 +25,6 @@ async function start(settings, onPick) {
     M.bound = true;
     const pref = await chrome.storage.local.get(['monthMode', 'monthCount']);
     M.mode = pref.monthMode === 'table' ? 'table' : 'cal';
-    M.count = pref.monthCount === 1 ? 1 : 3;
     M.end = ym(todayStr());
     $('mPrev').onclick = () => { M.end = shiftMonth(M.end, -1); render(); load(); };
     $('mNext').onclick = () => { M.end = shiftMonth(M.end, 1); render(); load(); };
@@ -36,13 +35,6 @@ async function start(settings, onPick) {
       M.mode = b.dataset.mode;
       chrome.storage.local.set({ monthMode: M.mode });
       render();
-    };
-    $('mCount').onclick = e => {
-      const b = e.target.closest('[data-count]');
-      if (!b) return;
-      M.count = Number(b.dataset.count);
-      chrome.storage.local.set({ monthCount: M.count });
-      render(); load();
     };
     $('monthList').onclick = e => {
       const c = e.target.closest('[data-day]');
@@ -121,8 +113,6 @@ function render() {
   $('mThis').hidden = ks.includes(ym(todayStr()));
   $('mNext').disabled = M.end >= ym(todayStr());
   $('mMode').querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === M.mode));
-  $('mCount').querySelectorAll('[data-count]').forEach(b => b.classList.toggle('on', Number(b.dataset.count) === M.count));
-  $('monthList').classList.toggle('one', M.count === 1);
   $('monthList').classList.toggle('tbl', M.mode === 'table');
   $('monthList').innerHTML = (M.error ? `<div class="merr">讀取失敗：${esc(M.error)}</div>` : '') +
     ks.map(k => monthCard(k)).join('');
@@ -146,6 +136,7 @@ function calendar(k) {
   const startDay = U.prefs.startDay;
   const lead = (U.pd(first).getDay() - startDay + 7) % 7;
   const max = Math.max(1, ...Object.values(data).map(income));
+  const avg = summary(k).avg || 1;
   let html = '<div class="cal">';
   for (let i = 0; i < 7; i++) html += `<div class="cw">${U.WD[(startDay + i) % 7]}</div>`;
   for (let i = 0; i < lead; i++) html += '<div></div>';
@@ -154,7 +145,8 @@ function calendar(k) {
     const r = data[day];
     const inc = r ? income(r) : 0;
     const future = day > today;
-    const level = inc ? 0.12 + 0.55 * inc / max : 0;
+    // 低於這個月日均的用淺色，高於日均的用深色（越高越深）
+    const level = !inc ? 0 : inc < avg ? 0.08 + 0.1 * inc / avg : 0.42 + 0.3 * (max > avg ? (inc - avg) / (max - avg) : 1);
     const cls = ['cd', future ? 'future' : '', !r && !future ? 'empty' : '', day === today ? 'today' : '', day === M.selected ? 'sel' : ''].join(' ');
     const tip = `${U.fdw(day)}` + (r ? `\n收入 $${money(inc)}（Eftpos ${money(num(r.card))} / Cash ${money(num(r.cash))} / 外送 ${money(num(r.panda))}）\nWage $${money(num(r.wage))}` : future ? '' : '\n還沒有資料');
     html += `<button class="${cls}" data-day="${day}" title="${esc(tip)}" style="--lv:${level}">

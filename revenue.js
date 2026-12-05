@@ -71,7 +71,6 @@ function start(s) {
   renderCats();
   Months.start(settings, setDate);
   setDate($('date').value || todayStr());
-  loadRecent();
 }
 
 function shown() {
@@ -154,7 +153,7 @@ async function setDate(d) {
 // 有資料時顯示「填寫日期・填寫人」，沒資料時顯示這次會記成誰
 function renderWho() {
   $('revWho').textContent = filled ? `填寫日期 ${filled.at}・填寫人 ${filled.by || '—'}` : `填寫人：${settings ? settings.name : ''}`;
-  $('wageWho').textContent = wageFilled ? `填寫日期 ${wageFilled.at}・填寫人 ${wageFilled.by || '—'}` : '';
+  $('wageWho').textContent = wageFilled ? `填寫日期 ${wageFilled.at}・填寫人 ${wageFilled.by || '—'}` : `填寫人：${settings ? settings.name : ''}`;
 }
 
 function setDayState(state, err) {
@@ -268,7 +267,6 @@ async function submitRev(force) {
       filled = { at: nowStamp(), by: settings.name };
       renderWho();
       Months.reload(d);
-      loadRecent();
     } else if (r.duplicate) {
       const e = r.existing || {};
       showMsg('revMsg', 'warn', `${esc(U.fdw(d))} 已經有營業額：Eftpos ${show(e.eftpos)}、Cash ${show(e.cash)}、外送 ${show(e.delivery)}。要用這次的數字覆蓋嗎？` +
@@ -325,20 +323,6 @@ async function submitWage(force) {
 function nowStamp() {
   const n = new Date(), p = U.pad;
   return `${n.getFullYear()}/${p(n.getMonth() + 1)}/${p(n.getDate())} ${p(n.getHours())}:${p(n.getMinutes())}`;
-}
-
-async function loadRecent() {
-  try {
-    const r = await Api.call({ action: 'recent' }, settings);
-    if (!r.ok || !r.rows || !r.rows.length) { $('recentBox').hidden = true; return; }
-    $('recent').innerHTML = r.rows
-      .map(x => `<li data-date="${esc(x.date)}" title="按一下打開這天"><span>${esc(/^\d{4}-\d{2}-\d{2}$/.test(x.date) ? U.fdw(x.date) : x.date)}${x.action === '覆蓋' ? '（覆蓋）' : ''}</span><span>${money(x.total)}</span></li>`)
-      .join('');
-    $('recent').onclick = e => { const li = e.target.closest('li[data-date]'); if (li) setDate(li.dataset.date); };
-    $('recentBox').hidden = false;
-  } catch (e) {
-    // 讀不到最近記錄不影響填寫
-  }
 }
 
 // ---------- 當日材料支出 ----------
