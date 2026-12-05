@@ -48,6 +48,32 @@ function checkLogin(data) {
     .some(r => String(r[0]).trim() === name && String(r[1]) !== '' && String(r[1]) === token);
 }
 
+// 管理者清除測試資料：指定日期的營業額格子、營業額明細；可選擇清空更動紀錄
+function adminClear(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const tz = ss.getSpreadsheetTimeZone();
+  const store = storeName(data.store);
+  const dates = (data.dates || []).map(String).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
+  const sheet = storeSheet(ss, store, false);
+  let cells = 0, detail = 0, log = 0;
+  if (sheet) dates.forEach(d => {
+    const pos = findDateCell(sheet, d, tz);
+    if (pos) { sheet.getRange(pos.row, pos.col + 1, 1, 4).clearContent(); cells++; }
+  });
+  const det = ss.getSheetByName(DETAIL_SHEET);
+  if (det && det.getLastRow() > 1) {
+    const rows = det.getRange(2, 1, det.getLastRow() - 1, DETAIL_HEADERS.length).getValues();
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (dates.indexOf(fmtDate(rows[i][0])) >= 0 && storeName(rows[i][DCOL('店')]) === store) { det.deleteRow(i + 2); detail++; }
+    }
+  }
+  if (data.clearLog) {
+    const lg = ss.getSheetByName(LOG_SHEET);
+    if (lg && lg.getLastRow() > 1) { log = lg.getLastRow() - 1; lg.deleteRows(2, log); }
+  }
+  return { ok: true, cells, detail, log };
+}
+
 // 用瀏覽器開啟部署網址時顯示，方便確認有沒有部署成功
 function doGet() {
   return ContentService.createTextOutput('營業額記錄服務運作中');
@@ -61,6 +87,7 @@ function doPost(e) {
     if (!checkLogin(data)) return json({ ok: false, error: '姓名或密碼錯誤，請檢查設定' });
 
     const action = data.action || 'add';
+    if (action === 'admin.clear') return json(data.token === TOKEN ? adminClear(data) : { ok: false, error: '只有管理者可以清除資料' });
     if (action === 'ping') return json({ ok: true, version: 14 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
