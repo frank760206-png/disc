@@ -64,12 +64,13 @@ function adminClear(data) {
   if (det && det.getLastRow() > 1) {
     const rows = det.getRange(2, 1, det.getLastRow() - 1, DETAIL_HEADERS.length).getValues();
     for (let i = rows.length - 1; i >= 0; i--) {
-      if (dates.indexOf(fmtDate(rows[i][0])) >= 0 && storeName(rows[i][DCOL('店')]) === store) { det.deleteRow(i + 2); detail++; }
+      if (dates.indexOf(fmtDate(rows[i][0])) >= 0 && storeName(rows[i][DCOL('店')]) === store) { det.getRange(i + 2, 1, 1, DETAIL_HEADERS.length).clearContent(); detail++; }
     }
   }
   if (data.clearLog) {
     const lg = ss.getSheetByName(LOG_SHEET);
-    if (lg && lg.getLastRow() > 1) { log = lg.getLastRow() - 1; lg.deleteRows(2, log); }
+    // 用清空內容而不是刪列：試算表不允許刪掉標題列以外的所有列
+    if (lg && lg.getLastRow() > 1) { log = lg.getLastRow() - 1; lg.getRange(2, 1, log, lg.getLastColumn()).clearContent(); }
   }
   return { ok: true, cells, detail, log };
 }
