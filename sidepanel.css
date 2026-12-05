@@ -165,7 +165,12 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
   flex: 1; min-width: 0; height: 36px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--bg);
   display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 15px; font-weight: 600;
 }
-.datebtn:hover { background: var(--panel); }
+.datewrap { flex: 1; min-width: 0; position: relative; display: flex; }
+.datewrap:hover .datebtn { background: var(--panel); }
+/* 透明的日期欄蓋在日期按鈕上：點下去直接開系統的日期選擇器（iPhone 也可以） */
+.overpicker { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; margin: 0; z-index: 1; }
+.overpicker::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.datewrap:focus-within .datebtn { outline: 2px solid var(--accent); outline-offset: 1px; }
 .datebtn .tag { font-size: 11px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 4px; padding: 1px 6px; }
 .datebtn .caret { margin-left: auto; color: var(--muted); font-size: 11px; }
 .datenav .ghost { height: 36px; }
@@ -183,9 +188,19 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .wagecheck.ok { background: var(--ok-bg); border-color: transparent; color: var(--ok); }
 .wagecheck.warn { background: var(--warn-bg); border-color: transparent; color: var(--warn); }
 .wagecheck .detail { margin-top: 4px; color: var(--fg); opacity: .85; font-variant-numeric: tabular-nums; }
-.wagecheck .miss { color: var(--err); }
-.wagecheck .tr { color: var(--muted); }
+.wagecheck .miss { color: var(--err); display: block; margin-top: 4px; }
+.wtable { font-size: inherit; color: inherit; border-collapse: collapse; margin-top: 4px; width: 100%; max-width: 360px; }
+.wtable th { font-weight: 500; color: var(--muted); text-align: right; padding: 2px 6px; border-bottom: 1px solid var(--line-strong); }
+.wtable td { text-align: right; padding: 2px 6px; border-bottom: 1px solid var(--line); }
+.wtable th:first-child, .wtable td:first-child { text-align: left; padding-left: 0; }
+.wtable tfoot td { font-weight: 700; border-bottom: 0; }
+.wagecheck .tr { color: var(--muted); display: block; margin-top: 4px; }
 .primary.wide { width: 100%; height: 40px; margin-top: 14px; font-size: 14px; }
+/* 這天已經有資料時，按鈕變紅色「更新」 */
+.primary.update { background: var(--err); border-color: var(--err); color: var(--bg); }
+/* Card 到送出包成一張卡片 */
+.revbox { margin-top: 12px; padding: 12px 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.revbox input, .revbox textarea { background: var(--bg); }
 .recent { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 8px; }
 .recent h2 { font-size: 12px; color: var(--muted); font-weight: 400; margin: 0 0 4px; }
 .recent ul { list-style: none; margin: 0; padding: 0; }
@@ -552,8 +567,10 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .explist .del { border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 6px; }
 .explist .del:hover { background: var(--bg); color: var(--err); }
 .explist .del.confirm { font-size: 12px; color: var(--err); background: var(--err-bg); }
-.expadd { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-top: 4px; }
+.expadd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 8px; }
 .expadd #expItem { grid-column: 1 / -1; }
+.expbox #expAdd { margin-top: 8px; }
+.expbox .explist { margin-top: 10px; }
 .expadd input, .expadd select { min-width: 0; width: 100%; }
 .expadd button { white-space: nowrap; }
 .expbox .hint { margin: 6px 0 0; font-size: 11px; }

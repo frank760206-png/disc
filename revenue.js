@@ -5,11 +5,12 @@ const { addDays, todayStr, toMin, hrs, money, esc } = U;
 const INCOME = ['card', 'cash', 'panda'];
 const FIELDS = ['card', 'cash', 'panda', 'wage'];
 let settings, bound = false, existing = false, daySeq = 0, expSeq = 0;
-let expected = null; // { total, lines, transfer, missing } 或 null（沒有排班）
+let expected = null; // { total, rows, transfer, missing } 或 null（沒有排班）
+let filled = null;   // 這天的填寫日期和填寫人 { at, by }
 
 function start(s) {
   settings = s;
-  $('who').textContent = settings.name;
+  renderWho();
   if (!bound) {
     bound = true;
     INCOME.forEach(id => $(id).addEventListener('input', updateTotal));
@@ -18,7 +19,9 @@ function start(s) {
     $('revPrev').onclick = () => setDate(addDays($('date').value, -1));
     $('revNext').onclick = () => setDate(addDays($('date').value, 1));
     $('revToday').onclick = () => setDate(todayStr());
-    $('revDateBtn').onclick = () => U.pickDate($('date'), $('date').value, setDate);
+    // 日期：透明的日期欄蓋在按鈕上，手機點下去就是系統的日期選擇器
+    $('date').addEventListener('change', () => { if ($('date').value) setDate($('date').value); });
+    $('date').addEventListener('click', e => { try { e.target.showPicker(); } catch (err) { /* iPhone 會自己打開 */ } });
     // 「帶入」排班算出的現金薪資
     $('wageCheck').addEventListener('click', e => {
       if (e.target.id !== 'wageFill' || !expected || expected.none) return;
@@ -69,6 +72,8 @@ async function setDate(d) {
   $('revMsg').hidden = true;
   FIELDS.concat('note').forEach(id => ($(id).value = ''));
   existing = false;
+  filled = null;
+  renderWho();
   setDayState('loading');
   updateTotal();
   expected = null;
@@ -86,6 +91,8 @@ async function setDate(d) {
     const r = day.value;
     existing = !!r.exists;
     if (existing) FIELDS.forEach(k => ($(k).value = r[k] === '' || r[k] == null ? '' : r[k]));
+    filled = existing && r.filledAt ? { at: r.filledAt, by: r.filledBy || '' } : null;
+    renderWho();
     setDayState(existing ? 'existing' : 'new');
   } else {
     setDayState('unknown', day.status === 'fulfilled' ? day.value.error : day.reason && day.reason.message);
@@ -101,6 +108,13 @@ async function setDate(d) {
   }
 }
 
+// 有資料時顯示「填寫日期・填寫人」，沒資料時顯示這次會記成誰
+function renderWho() {
+  const el = $('revWho');
+  if (filled) el.textContent = `填寫日期 ${filled.at}・填寫人 ${filled.by || '—'}`;
+  else el.textContent = `填寫人：${settings ? settings.name : ''}`;
+}
+
 function setDayState(state, err) {
   const el = $('revDayState');
   el.className = 'daystate ' + state;
@@ -111,6 +125,7 @@ function setDayState(state, err) {
     unknown: '讀不到這天的資料' + (err ? '：' + err : '')
   }[state];
   $('revSubmit').textContent = state === 'existing' ? '更新' : '送出';
+  $('revSubmit').classList.toggle('update', state === 'existing');
 }
 
 // ---------- 和排班比對現金薪資 ----------
@@ -120,7 +135,7 @@ function calcExpected(d, r) {
   if (!shifts.length) return { none: true };
   const per = new Map();
   shifts.forEach(s => per.set(s.name, (per.get(s.name) || 0) + toMin(s.end) - toMin(s.start)));
-  const out = { total: 0, lines: [], transfer: [], missing: [] };
+  const out = { total: 0, rows: [], transfer: [], missing: [] };
   const num = v => (v === '' || v == null || isNaN(Number(v)) ? 0 : Number(v));
   per.forEach((min, name) => {
     const p = staff.get(name) || {};
@@ -132,7 +147,7 @@ function calcExpected(d, r) {
     if (!cashRate) return;
     const w = Math.round(min / 60 * cashRate);
     out.total += w;
-    out.lines.push(`${name} ${hrs(min)}h × $${money(cashRate)} = $${money(w)}`);
+    out.rows.push({ name, h: hrs(min), rate: cashRate, w });
   });
   return out;
 }
@@ -159,11 +174,16 @@ function renderWageCheck(state) {
     verdict = `<b>⚠ 與排班不符：${diff > 0 ? '多' : '少'} $${money(Math.abs(diff))}</b>（排班應付 $${money(expected.total)}）`;
   }
   const detail = [];
-  if (expected.lines.length) detail.push(expected.lines.join('<br>'));
+  if (expected.rows.length) {
+    detail.push(`<table class="wtable"><thead><tr><th>人名</th><th>時數</th><th>時薪</th><th>總額</th></tr></thead><tbody>` +
+      expected.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.h}</td><td>$${money(r.rate)}</td><td>$${money(r.w)}</td></tr>`).join('') +
+      (expected.rows.length > 1 ? `</tbody><tfoot><tr><td colspan="3">合計</td><td>$${money(expected.total)}</td></tr></tfoot>` : '</tbody>') +
+      '</table>');
+  }
   if (expected.missing.length) detail.push(`<span class="miss">沒填時薪，未計入：${esc(expected.missing.join('、'))}</span>`);
   if (expected.transfer.length) detail.push(`<span class="tr">轉帳的部分不列入：${esc(expected.transfer.join('、'))}</span>`);
   box.className = cls;
-  box.innerHTML = verdict + fill + (detail.length ? `<div class="detail">${detail.join('<br>')}</div>` : '');
+  box.innerHTML = verdict + fill + (detail.length ? `<div class="detail">${detail.join('')}</div>` : '');
 }
 
 // ---------- 送出 ----------
@@ -174,6 +194,11 @@ function readAmounts() {
     out[id] = v === '' ? 0 : Number(v);
   });
   return out;
+}
+
+function nowStamp() {
+  const n = new Date(), p = U.pad;
+  return `${n.getFullYear()}/${p(n.getMonth() + 1)}/${p(n.getDate())} ${p(n.getHours())}:${p(n.getMinutes())}`;
 }
 
 function updateTotal() {
@@ -215,6 +240,8 @@ async function submit(force) {
       if (r.created) html += `<br>已自動新增「${esc(r.month)}」月份表`;
       showMsg('ok', html);
       existing = true;
+      filled = { at: nowStamp(), by: settings.name };
+      renderWho();
       setDayState('existing');
       Months.reload(d);
       $('note').value = '';

@@ -36,7 +36,7 @@ function doPost(e) {
     if (data.token !== TOKEN) return json({ ok: false, error: '密碼錯誤，請檢查擴充功能設定' });
 
     const action = data.action || 'add';
-    if (action === 'ping') return json({ ok: true, version: 9 });
+    if (action === 'ping') return json({ ok: true, version: 10 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
@@ -84,7 +84,23 @@ function getDay(data) {
   if (!pos) return { ok: true, exists: false };
   const v = sheet.getRange(pos.row, pos.col + 1, 1, 4).getValues()[0];
   const exists = v.some(x => x !== '' && x !== null);
-  return { ok: true, exists, card: v[0], cash: v[1], panda: v[2], wage: v[3] };
+  const out = { ok: true, exists, card: v[0], cash: v[1], panda: v[2], wage: v[3] };
+  // 最後一次送出這天的時間和填寫人（從「紀錄」分頁找）
+  if (exists) {
+    const log = ss.getSheetByName(LOG_SHEET);
+    if (log && log.getLastRow() > 1) {
+      const rows = log.getRange(2, 1, log.getLastRow() - 1, 3).getValues();
+      const tz = ss.getSpreadsheetTimeZone();
+      for (let i = rows.length - 1; i >= 0; i--) {
+        const d = rows[i][2] instanceof Date ? Utilities.formatDate(rows[i][2], tz, 'yyyy-MM-dd') : String(rows[i][2]);
+        if (d !== date) continue;
+        if (rows[i][0] instanceof Date) out.filledAt = Utilities.formatDate(rows[i][0], tz, 'yyyy/MM/dd HH:mm');
+        out.filledBy = String(rows[i][1] || '');
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 // 一段期間每天的營業額（給月份檢視用）
