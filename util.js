@@ -71,8 +71,8 @@ const U = (() => {
     return prefs.stores.filter(x => x.charAt(0).toUpperCase() === l).length > 1 ? c : l;
   };
   const STORE_COLORS = ['#0f766e', '#7c3aed', '#c2410c', '#0369a1', '#be123c', '#4d7c0f'];
-  // MC 綠色、QV 黃色；其他店依序給顏色
-  const NAMED = { MC: '#22a34a', QV: '#e0a800' };
+  // MC 藍色、QV 黃色；其他店依序給顏色
+  const NAMED = { MC: '#2563eb', QV: '#e0a800' };
   const storeColor = c => NAMED[String(c).toUpperCase()] || STORE_COLORS[Math.max(0, prefs.stores.indexOf(c)) % STORE_COLORS.length];
 
   return { t12, storeLetter, storeColor, WD, pad, ds, pd, addDays, todayStr, wd, toMin, toHM, hrs, money, esc,
