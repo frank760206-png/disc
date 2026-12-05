@@ -768,3 +768,9 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .month { container-type: inline-size; }
 .msub b { white-space: nowrap; }
 @container (max-width: 340px) { .msub { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 排班：分頁在上方，員工列表上面不用再留空間 */
+.pooltop:empty { display: none; }
+/* 員工顏色選單的「依店」 */
+.palette .bystore { grid-column: span 2; justify-self: stretch; width: auto; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--fg); }
+.palette .bystore.on { border-color: var(--accent); color: var(--accent); }

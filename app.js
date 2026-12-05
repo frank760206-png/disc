@@ -49,16 +49,11 @@ const App = (() => {
   }
 
   // 排班頁：分頁切換放到員工列表上方、⚙ 放到行事曆工具列，騰出上方空間給行事曆
-  function placeTabs(inSched) {
+  // 每一頁都用上方同一排分頁切換（排班頁也一樣）
+  function placeTabs() {
     $('appSeg').classList.remove('open');
-    if (inSched) {
-      $('poolTop').appendChild($('appSeg'));
-      $('calTools').appendChild($('openSettings'));
-      $('appTop').hidden = true;
-    } else {
-      $('appTop').append($('appSeg'), $('openSettings'));
-      $('appTop').hidden = false;
-    }
+    $('appTop').append($('appSeg'), $('openSettings'));
+    $('appTop').hidden = false;
   }
 
   // 不管貼上的是完整網址、多了空白或換行、手機自動加的符號，或只有部署 ID，都整理成標準網址

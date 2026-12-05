@@ -38,7 +38,11 @@ const dur = s => toMin(s.end) - toMin(s.start);
 const weekDays = () => [...Array(7)].map((_, i) => addDays(S.weekStart, i));
 const hourPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hour')) || 36;
 const person = name => S.staff.find(p => p.name === name);
-const colorOf = name => (person(name) || {}).color || '#64748b';
+// 員工顏色：沒有自己選顏色的，用預設店的顏色（MC 藍、QV 黃）
+const staffColor = p => (p && p.color) || U.storeColor((p && p.store) || U.prefs.stores[0] || 'MC');
+const colorOf = name => staffColor(person(name));
+// 班的顏色：員工自己選了顏色就用那個，不然用這個班的店的顏色
+const shiftColor = s => { const p = person(s.name); return (p && p.color) || U.storeColor(s.store || (p && p.store) || U.prefs.stores[0] || 'MC'); };
 const nextColor = () => {
   const used = new Set(S.staff.map(p => p.color));
   return COLORS.find(c => !used.has(c)) || COLORS[S.staff.length % COLORS.length];
@@ -46,7 +50,7 @@ const nextColor = () => {
 const num = v => (v === '' || v == null || isNaN(Number(v)) ? '' : Number(v));
 const normStaff = (p, i) => {
   const o = {
-    name: p.name, color: p.color || COLORS[i % COLORS.length],
+    name: p.name, color: p.color || '',
     rateCash: num(p.rateCash), rateTransfer: num(p.rateTransfer),
     store: p.store || '', defLen: num(p.defLen), note: p.note || ''
   };
@@ -141,6 +145,7 @@ async function loadWeek(ws, opts = {}) {
     persistLocal();
     render();
     await seedStaff();
+    await colorByStoreOnce();
   } catch (e) {
     if (seq === S.loadSeq) {
       S.saveError = e.message;
@@ -152,6 +157,16 @@ async function loadWeek(ws, opts = {}) {
   }
 }
 
+// 改版：員工原本自動配的顏色清掉，改成依店的顏色（只做一次）
+async function colorByStoreOnce() {
+  const f = await chrome.storage.local.get(['staffColorByStore']);
+  if (f.staffColorByStore) return;
+  chrome.storage.local.set({ staffColorByStore: true });
+  if (!S.staff.some(p => p.color)) return;
+  S.staff.forEach(p => (p.color = ''));
+  changed();
+}
+
 // 第一次使用：先放入原本班表上的員工
 const DEFAULT_STAFF = ['Long', 'Mavis', 'Sia', 'Kim', 'Jenny', 'Saki', 'Kazuha'];
 async function seedStaff() {
@@ -160,13 +175,13 @@ async function seedStaff() {
   chrome.storage.local.set({ staffSeeded2: true });
   const missing = DEFAULT_STAFF.filter(n => !person(n));
   if (!missing.length) return;
-  missing.forEach(n => S.staff.push(normStaff({ name: n, color: nextColor() }, S.staff.length)));
+  missing.forEach(n => S.staff.push(normStaff({ name: n, color: '' }, S.staff.length)));
   changed();
 }
 
 function ensureStaff() {
   S.shifts.concat(S.offs).forEach(s => {
-    if (!person(s.name)) S.staff.push(normStaff({ name: s.name, color: nextColor() }, S.staff.length));
+    if (!person(s.name)) S.staff.push(normStaff({ name: s.name, color: '' }, S.staff.length));
   });
 }
 
@@ -308,7 +323,7 @@ function renderStaff() {
     } else {
       second = `<div class="cs"><span class="h">${hrs(m)}h</span> · ${w ? `<span>$${money(w.total)}</span>` : '<i>未填時薪</i>'}</div>`;
     }
-    return `<div class="card${over ? ' over' : ''}${hid ? ' hid' : ''}${S.focus === p.name ? ' focus' : ''}" data-name="${esc(p.name)}" style="--c:${p.color}"
+    return `<div class="card${over ? ' over' : ''}${hid ? ' hid' : ''}${S.focus === p.name ? ' focus' : ''}" data-name="${esc(p.name)}" style="--c:${staffColor(p)}"
       title="${esc(p.name)}：這週 ${hrs(m)} 小時${w ? '，$' + money(w.total) : ''}${p.note ? '\n備註：' + esc(p.note) : ''}\n拖到行事曆上排班，點一下編輯">
       <button class="eye" data-eye="${esc(p.name)}" title="${hid ? '在行事曆顯示' : '在行事曆隱藏'}" aria-label="${hid ? '顯示' : '隱藏'}">${hid ? EYE_OFF : EYE}</button>
       <div class="cn"><span class="nm">${esc(p.name)}</span>${storeBadge(p.store, true)}</div>
@@ -456,7 +471,7 @@ function renderGrid() {
         (dayTotal > DAY_LIMIT ? `\n這天共 ${hrs(dayTotal)} 小時，超過 8 小時` : '') +
         (s.note ? '\n' + s.note : '');
       html += `<div class="${cls}" data-id="${s.id}" title="${esc(tip)}"
-        style="--c:${colorOf(s.name)};top:${top}px;height:${Math.max(h - 2, 14)}px;left:calc(${lane / lanes * 100}% + 2px);width:calc(${100 / lanes}% - 4px)">
+        style="--c:${shiftColor(s)};top:${top}px;height:${Math.max(h - 2, 14)}px;left:calc(${lane / lanes * 100}% + 2px);width:calc(${100 / lanes}% - 4px)">
         ${s.store ? `<span class="sbadge st" style="--sc:${U.storeColor(s.store)}">${esc(U.storeLetter(s.store))}</span>` : ''}
         <div class="n">${esc(s.name)}</div>
         <div class="t">${U.t12(s.start)}-${U.t12(s.end)}</div>
@@ -770,7 +785,7 @@ function openShiftPop(id) {
   const pop = $('pop');
   pop.dataset.kind = 'shift';
   pop.dataset.id = id;
-  pop.style.setProperty('--c', colorOf(s.name));
+  pop.style.setProperty('--c', shiftColor(s));
   pop.innerHTML = `
     <h3><span class="dot"></span>${U.fdw(s.date)} 的班</h3>
     <div class="two2">
@@ -815,12 +830,13 @@ function openStaffPop(name, anchor) {
   const pop = $('pop');
   pop.dataset.kind = 'staff';
   pop.dataset.name = name;
-  pop.style.setProperty('--c', p.color);
+  pop.style.setProperty('--c', staffColor(p));
   pop.innerHTML = `
     <h3><button class="colorbtn" data-a="palette" title="更換顏色"><span class="dot"></span></button><span class="pname">${esc(name)}</span></h3>
     <div class="palette" hidden>
+      <button data-color="" class="bystore${!p.color ? ' on' : ''}" title="跟著店的顏色">依店</button>
       ${PALETTE.map(c => `<button data-color="${c}" class="${c === p.color ? 'on' : ''}" style="--c:${c}" aria-label="${c}"></button>`).join('')}
-      <label class="custom" title="自訂顏色"><input type="color" data-f="custom" value="${p.color}">自訂</label>
+      <label class="custom" title="自訂顏色"><input type="color" data-f="custom" value="${staffColor(p)}">自訂</label>
     </div>
     <div class="sum" id="staffSum"></div>
     <label>姓名</label>
@@ -879,7 +895,7 @@ function onPopInput(e) {
 function setColor(p, c) {
   p.color = c;
   const pop = $('pop');
-  pop.style.setProperty('--c', c);
+  pop.style.setProperty('--c', staffColor(p));
   pop.querySelectorAll('.palette [data-color]').forEach(b => b.classList.toggle('on', b.dataset.color === c));
   changed();
 }
@@ -900,7 +916,7 @@ function onPopChange(e) {
       s.start = st.value; s.end = en.value;
     } else if (f === 'name') {
       s.name = e.target.value;
-      pop.style.setProperty('--c', colorOf(s.name));
+      pop.style.setProperty('--c', shiftColor(s));
     } else if (f === 'note') {
       s.note = e.target.value.trim();
     }
@@ -939,7 +955,7 @@ async function onPopClick(e) {
   const btn = e.target.closest('button');
   if (!btn) return;
   e.preventDefault();
-  if (btn.dataset.color) return setColor(person(pop.dataset.name), btn.dataset.color);
+  if (btn.dataset.color !== undefined) return setColor(person(pop.dataset.name), btn.dataset.color);
   if (btn.dataset.pstore) {
     const p = person(pop.dataset.name);
     p.store = p.store === btn.dataset.pstore ? '' : btn.dataset.pstore;
@@ -1194,7 +1210,7 @@ function bindUI() {
     const name = $('newStaff').value.trim();
     if (!name) return;
     if (person(name)) return toast(`已經有「${name}」了`);
-    S.staff.push(normStaff({ name, color: nextColor(), store: S.storeFilter !== 'all' ? S.storeFilter : '' }, S.staff.length));
+    S.staff.push(normStaff({ name, color: '', store: S.storeFilter !== 'all' ? S.storeFilter : '' }, S.staff.length));
     $('newStaff').value = '';
     changed();
     const card = document.querySelector(`.card[data-name="${CSS.escape(name)}"]`);
