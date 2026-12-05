@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icons/icon180.png">
   <link rel="icon" href="icons/icon192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="sidepanel.css?v=7">
+  <link rel="stylesheet" href="sidepanel.css?v=8">
   <link rel="stylesheet" href="mobile.css?v=3">
 </head>
 <body>
@@ -167,32 +167,50 @@
       <div id="revDayState" class="daystate"></div>
 
       <div class="revbox">
-      <div class="row3">
+      <div class="row2">
         <div>
-          <label for="card">Card 刷卡</label>
-          <input id="card" class="amount" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
+          <label for="eftpos">Eftpos</label>
+          <input id="eftpos" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
         </div>
         <div>
           <label for="cash">Cash 現金</label>
-          <input id="cash" class="amount" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
+          <input id="cash" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
         </div>
-        <div>
-          <label for="panda">Panda</label>
-          <input id="panda" class="amount" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
-        </div>
+      </div>
+      <h3 class="revsub">外送</h3>
+      <div class="row3">
+        <div><label for="panda">Panda</label><input id="panda" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+        <div><label for="pandaPay">Panda pay</label><input id="pandaPay" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+        <div><label for="uber">Uber</label><input id="uber" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+        <div><label for="doordash">Doordash</label><input id="doordash" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+        <div><label for="freeCake">Panda free cake</label><input id="freeCake" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+        <div><label for="duck">Duck shop</label><input id="duck" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
       </div>
 
       <div class="total"><span>收入合計</span><strong id="total">0</strong></div>
 
-      <label for="wage">Wage 現金支付薪資</label>
-      <input id="wage" class="amount" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
-      <div id="wageCheck" class="wagecheck" hidden></div>
-
       <label for="note">備註</label>
       <textarea id="note" rows="2" placeholder="例如：下午停電提早打烊"></textarea>
 
-      <button id="revSubmit" class="primary wide" type="submit">送出</button>
+      <button id="revSubmit" class="primary wide" type="submit">送出營業額</button>
       <div id="revMsg" class="msg" hidden></div>
+      </div>
+
+      <div class="revbox wagebox">
+        <div class="boxhead"><h2>薪資</h2><span class="hint" id="wageWho"></span></div>
+        <div class="row2">
+          <div>
+            <label for="wage">現金</label>
+            <input id="wage" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+          </div>
+          <div>
+            <label for="wageTr">轉帳</label>
+            <input id="wageTr" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+          </div>
+        </div>
+        <div id="wageCheck" class="wagecheck" hidden></div>
+        <button id="wageSubmit" class="primary wide" type="button">送出薪資</button>
+        <div id="wageMsg" class="msg" hidden></div>
       </div>
 
       <div class="expbox" id="expBox">
@@ -337,8 +355,8 @@
   <script src="chrome-shim.js"></script>
   <script src="util.js"></script>
   <script src="api.js"></script>
-  <script src="revenue.js?v=6"></script>
-  <script src="months.js?v=5"></script>
+  <script src="revenue.js?v=7"></script>
+  <script src="months.js?v=6"></script>
   <script src="spend.js?v=5"></script>
   <script src="loan.js?v=6"></script>
   <script src="schedule.js?v=3"></script>

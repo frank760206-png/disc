@@ -693,3 +693,24 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .loannote summary { cursor: pointer; color: var(--fg); }
 .loannote ul { padding-left: 18px; margin: 6px 0; }
 .loannote li { margin: 4px 0; }
+
+/* ---------- 營業額：Eftpos／Cash 兩欄、外送三欄、薪資卡片 ---------- */
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.row2 label, .row3 label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.revsub { font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 0; padding-top: 10px; border-top: 1px dashed var(--line-strong); }
+.wagebox { margin-top: 14px; }
+.boxhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+.boxhead h2 { font-size: 14px; margin: 0; }
+.boxhead .hint { font-size: 11px; text-align: right; }
+.wcmp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-weight: 600; }
+.wcmp .ok { color: var(--ok); }
+.wcmp .warn { color: var(--warn); }
+.wcmp .muted { color: var(--muted); font-weight: 500; }
+.wcmp .fill { margin-left: auto; }
+.wagecheck.ok, .wagecheck.warn { color: var(--fg); }
+.wtable .pm { display: inline-block; white-space: nowrap; font-size: 10px; line-height: 1.5; padding: 0 5px; border-radius: 999px; border: 1px solid currentColor; }
+.wtable .pm.cs { color: var(--ok); }
+.wtable .pm.tr { color: var(--accent); }
+.wtable tfoot tr:first-child td { border-top: 1px solid var(--line-strong); }
+.wtable th:nth-child(4), .wtable td:nth-child(4) { text-align: center; }

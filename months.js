@@ -135,7 +135,7 @@ function monthCard(k) {
       <h3 title="${monthLabel(k)}">${monthShort(k)}</h3>
       <div class="mtot"><span>日均 $${money(t.avg)}</span><b>$${money(t.income)}</b></div>
     </header>
-    <div class="msub">${[['Card', t.card], ['Cash', t.cash], ['Panda', t.panda], ['Wage', t.wage]].map(([n, v]) => `<div><span>${n}</span><b>$${money(v)}</b></div>`).join('')}</div>`;
+    <div class="msub">${[['Eftpos', t.card], ['Cash', t.cash], ['外送', t.panda], ['Wage', t.wage]].map(([n, v]) => `<div><span>${n}</span><b>$${money(v)}</b></div>`).join('')}</div>`;
   if (loading) return `<article class="month">${head}<div class="mload">讀取中…</div></article>`;
   return `<article class="month">${head}${M.mode === 'cal' ? calendar(k) : table(k)}</article>`;
 }
@@ -156,7 +156,7 @@ function calendar(k) {
     const future = day > today;
     const level = inc ? 0.12 + 0.55 * inc / max : 0;
     const cls = ['cd', future ? 'future' : '', !r && !future ? 'empty' : '', day === today ? 'today' : '', day === M.selected ? 'sel' : ''].join(' ');
-    const tip = `${U.fdw(day)}` + (r ? `\n收入 $${money(inc)}（Card ${money(num(r.card))} / Cash ${money(num(r.cash))} / Panda ${money(num(r.panda))}）\nWage $${money(num(r.wage))}` : future ? '' : '\n還沒有資料');
+    const tip = `${U.fdw(day)}` + (r ? `\n收入 $${money(inc)}（Eftpos ${money(num(r.card))} / Cash ${money(num(r.cash))} / 外送 ${money(num(r.panda))}）\nWage $${money(num(r.wage))}` : future ? '' : '\n還沒有資料');
     html += `<button class="${cls}" data-day="${day}" title="${esc(tip)}" style="--lv:${level}">
       <span class="dn">${d}</span>${r ? `<span class="dv">${compact(inc)}</span>` : ''}</button>`;
   }
@@ -178,7 +178,7 @@ function table(k) {
   }
   const t = summary(k);
   return `<div class="tblwrap"><table class="mtable">
-    <thead><tr><th>日期</th><th>收入</th><th>Card</th><th>Cash</th><th>Panda</th><th>Wage</th></tr></thead>
+    <thead><tr><th>日期</th><th>收入</th><th>Eftpos</th><th>Cash</th><th>外送</th><th>Wage</th></tr></thead>
     <tbody>${rows || '<tr><td colspan="6" class="none">這個月還沒開始</td></tr>'}</tbody>
     <tfoot><tr><td>合計</td><td class="inc">${money(t.income)}</td><td>${money(t.card)}</td><td>${money(t.cash)}</td><td>${money(t.panda)}</td><td>${money(t.wage)}</td></tr></tfoot>
   </table></div>`;

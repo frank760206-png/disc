@@ -36,7 +36,7 @@ function doPost(e) {
     if (data.token !== TOKEN) return json({ ok: false, error: '密碼錯誤，請檢查擴充功能設定' });
 
     const action = data.action || 'add';
-    if (action === 'ping') return json({ ok: true, version: 11 });
+    if (action === 'ping') return json({ ok: true, version: 12 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
@@ -86,16 +86,33 @@ function getDay(data) {
   const v = sheet.getRange(pos.row, pos.col + 1, 1, 4).getValues()[0];
   const exists = v.some(x => x !== '' && x !== null);
   const out = { ok: true, exists, card: v[0], cash: v[1], panda: v[2], wage: v[3] };
-  // 最後一次送出這天的時間和填寫人（從「紀錄」分頁找）
-  if (exists) {
+  const tz = ss.getSpreadsheetTimeZone();
+  out.existsRev = [v[0], v[1], v[2]].some(x => x !== '' && x !== null);
+  out.existsWage = v[3] !== '' && v[3] !== null;
+  // 明細：有的話用明細的各欄位，沒有的話（舊資料）把 Card 當 Eftpos、Panda 當 Panda
+  const det = findDetail(ss, date);
+  if (det) {
+    REV_FIELDS.forEach(f => (out[f[0]] = det.v[DCOL(f[1])]));
+    out.note = det.v[DCOL('備註')];
+    out.wageCash = det.v[DCOL('現金薪資')] !== '' ? det.v[DCOL('現金薪資')] : v[3];
+    out.wageTransfer = det.v[DCOL('轉帳薪資')];
+    if (out.wageTransfer !== '' && out.wageTransfer !== null) out.existsWage = true;
+    out.filledAt = fmtStamp(det.v[DCOL('營業額更新時間')], tz);
+    out.filledBy = String(det.v[DCOL('營業額填寫人')] || '');
+    out.wageAt = fmtStamp(det.v[DCOL('薪資更新時間')], tz);
+    out.wageBy = String(det.v[DCOL('薪資填寫人')] || '');
+  } else {
+    out.eftpos = v[0]; out.panda = v[2]; out.wageCash = v[3]; out.wageTransfer = '';
+  }
+  // 沒有明細時間的舊資料：從「更動紀錄」找最後一次送出
+  if (exists && !out.filledAt) {
     const log = ss.getSheetByName(LOG_SHEET);
     if (log && log.getLastRow() > 1) {
       const rows = log.getRange(2, 1, log.getLastRow() - 1, 3).getValues();
-      const tz = ss.getSpreadsheetTimeZone();
       for (let i = rows.length - 1; i >= 0; i--) {
         const d = rows[i][2] instanceof Date ? Utilities.formatDate(rows[i][2], tz, 'yyyy-MM-dd') : String(rows[i][2]);
         if (d !== date) continue;
-        if (rows[i][0] instanceof Date) out.filledAt = Utilities.formatDate(rows[i][0], tz, 'yyyy/MM/dd HH:mm');
+        out.filledAt = fmtStamp(rows[i][0], tz);
         out.filledBy = String(rows[i][1] || '');
         break;
       }
@@ -129,6 +146,125 @@ function revenueRange(data) {
   return { ok: true, days: days };
 }
 
+// ===================== 營業額明細（Eftpos、Cash、各外送、薪資） =====================
+// 工作表1 的月份表格式不動：Card 欄放 Eftpos、Cash 欄放現金、Panda 欄放所有外送的合計、Wage 欄放現金薪資。
+// 每個欄位的細項另外記在「營業額明細」，一天一列。
+const REV_FIELDS = [['eftpos', 'Eftpos'], ['cash', 'Cash'], ['panda', 'Panda'], ['pandaPay', 'Panda pay'], ['uber', 'Uber'],
+  ['doordash', 'Doordash'], ['freeCake', 'Panda free cake'], ['duck', 'Duck shop']];
+const DELIVERY_KEYS = ['panda', 'pandaPay', 'uber', 'doordash', 'freeCake', 'duck'];
+const DETAIL_SHEET = '營業額明細';
+const DETAIL_HEADERS = ['營業日期'].concat(REV_FIELDS.map(f => f[1]), ['收入合計', '現金薪資', '轉帳薪資', '備註',
+  '營業額填寫人', '營業額更新時間', '薪資填寫人', '薪資更新時間']);
+const DCOL = h => DETAIL_HEADERS.indexOf(h); // 欄位在明細列裡的位置（0 起算）
+
+function getDetailSheet(ss) {
+  return ss.getSheetByName(DETAIL_SHEET) || getTableSheet(ss, DETAIL_SHEET, DETAIL_HEADERS, [1]);
+}
+
+function findDetail(ss, date) {
+  const sh = ss.getSheetByName(DETAIL_SHEET);
+  if (!sh || sh.getLastRow() < 2) return null;
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, DETAIL_HEADERS.length).getValues();
+  for (let i = 0; i < rows.length; i++) if (fmtDate(rows[i][0]) === date) return { row: i + 2, v: rows[i] };
+  return null;
+}
+
+// 更新明細列裡指定的欄位，其他欄位保留
+function upsertDetail(ss, date, fields) {
+  const sh = getDetailSheet(ss);
+  const hit = findDetail(ss, date);
+  const v = hit ? hit.v.slice() : DETAIL_HEADERS.map((h, i) => (i === 0 ? date : ''));
+  Object.keys(fields).forEach(h => { v[DCOL(h)] = fields[h]; });
+  if (hit) sh.getRange(hit.row, 1, 1, v.length).setValues([v]);
+  else sh.appendRow(v);
+}
+
+function fmtStamp(d, tz) {
+  return d instanceof Date ? Utilities.formatDate(d, tz, 'yyyy/MM/dd HH:mm') : '';
+}
+
+// 找日期格；找不到就建立該月份的表
+function dayCell(ss, sheet, date, d) {
+  const tz = ss.getSpreadsheetTimeZone();
+  let pos = findDateCell(sheet, date, tz);
+  let created = false;
+  if (!pos) {
+    const first = createMonthBlock(sheet, d.y, d.mon, tz);
+    pos = { row: first.row + d.day - 1, col: first.col };
+    created = true;
+  }
+  return { pos, created };
+}
+
+// 營業額：Eftpos、Cash、各外送
+function addRevenue(data, d, name) {
+  const date = String(data.date);
+  const vals = REV_FIELDS.map(f => toNum(data[f[0]]));
+  if (vals.some(n => isNaN(n) || n < 0)) return { ok: false, error: '金額必須是 0 以上的數字' };
+  if (vals.every(n => n === 0)) return { ok: false, error: '金額全部是 0，請確認' };
+  const by = {}; REV_FIELDS.forEach((f, i) => (by[f[0]] = vals[i]));
+  const delivery = DELIVERY_KEYS.reduce((a, k) => a + by[k], 0);
+  const income = vals.reduce((a, n) => a + n, 0);
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(MAIN_SHEET);
+  if (!sheet) return { ok: false, error: `找不到「${MAIN_SHEET}」分頁` };
+  const { pos, created } = dayCell(ss, sheet, date, d);
+  const target = sheet.getRange(pos.row, pos.col + 1, 1, 3);
+  const existing = target.getValues()[0];
+  const hasExisting = existing.some(v => v !== '' && v !== null);
+  if (hasExisting && !data.force) {
+    return { ok: false, duplicate: true, existing: { eftpos: existing[0], cash: existing[1], delivery: existing[2] } };
+  }
+  target.setValues([[by.eftpos || '', by.cash || '', delivery || '']]);
+  const cell = target.getA1Notation();
+  const note = safe(String(data.note || ''));
+  const fields = { '收入合計': income, '備註': note, '營業額填寫人': safe(name), '營業額更新時間': new Date() };
+  REV_FIELDS.forEach(f => (fields[f[1]] = by[f[0]] || ''));
+  upsertDetail(ss, date, fields);
+  const detail = REV_FIELDS.filter(f => by[f[0]]).map(f => `${f[1]} ${by[f[0]]}`).join('、');
+  getLogSheet(ss).appendRow([
+    new Date(), safe(name), date, (hasExisting ? '覆蓋' : '新增') + '營業額',
+    by.eftpos, by.cash, delivery, '', income,
+    `${MAIN_SHEET}!${cell}`,
+    hasExisting ? existing.map(v => (v === '' ? '-' : v)).join(' / ') : '',
+    [detail, note].filter(Boolean).join('｜'), ''
+  ]);
+  return { ok: true, income, cell, created, month: `${MONTHS[d.mon - 1]} ${d.y}` };
+}
+
+// 薪資：現金寫進工作表1 的 Wage，轉帳記在明細
+function addWage(data, d, name) {
+  const date = String(data.date);
+  const cashW = toNum(data.wageCash), trW = toNum(data.wageTransfer);
+  if ([cashW, trW].some(n => isNaN(n) || n < 0)) return { ok: false, error: '薪資必須是 0 以上的數字' };
+  if (!cashW && !trW) return { ok: false, error: '請填現金或轉帳薪資' };
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(MAIN_SHEET);
+  if (!sheet) return { ok: false, error: `找不到「${MAIN_SHEET}」分頁` };
+  const { pos, created } = dayCell(ss, sheet, date, d);
+  const target = sheet.getRange(pos.row, pos.col + 4);
+  const old = target.getValue();
+  const det = findDetail(ss, date);
+  const oldTr = det ? det.v[DCOL('轉帳薪資')] : '';
+  const hasExisting = (old !== '' && old !== null) || (oldTr !== '' && oldTr !== null);
+  if (hasExisting && !data.force) {
+    return { ok: false, duplicate: true, existing: { wageCash: old, wageTransfer: oldTr } };
+  }
+  target.setValue(cashW || '');
+  upsertDetail(ss, date, { '現金薪資': cashW || '', '轉帳薪資': trW || '', '薪資填寫人': safe(name), '薪資更新時間': new Date() });
+  const expected = data.expectedWage === '' || data.expectedWage == null ? '' : toNum(data.expectedWage);
+  getLogSheet(ss).appendRow([
+    new Date(), safe(name), date, (hasExisting ? '覆蓋' : '新增') + '薪資',
+    '', '', '', cashW, '',
+    `${MAIN_SHEET}!${target.getA1Notation()}`,
+    hasExisting ? `${old === '' ? '-' : old} / 轉帳 ${oldTr === '' ? '-' : oldTr}` : '',
+    trW ? `轉帳薪資 ${trW}` : '', isNaN(expected) ? '' : expected
+  ]);
+  return { ok: true, wageCash: cashW, wageTransfer: trW, created, month: `${MONTHS[d.mon - 1]} ${d.y}` };
+}
+
 function add(data) {
   const date = String(data.date || '');
   let d;
@@ -137,6 +273,8 @@ function add(data) {
 
   const name = String(data.name || '').trim();
   if (!name) return json({ ok: false, error: '請先在設定頁填寫姓名' });
+  if (data.part === 'rev') return json(addRevenue(data, d, name));
+  if (data.part === 'wage') return json(addWage(data, d, name));
 
   const nums = ['card', 'cash', 'panda', 'wage'].map(k => toNum(data[k]));
   if (nums.some(n => isNaN(n) || n < 0)) return json({ ok: false, error: '金額必須是 0 以上的數字' });
