@@ -5,7 +5,7 @@
 const $ = id => document.getElementById(id);
 const { addDays, todayStr, toMin, hrs, money, esc } = U;
 const REV = ['eftpos', 'cash', 'panda', 'pandaPay', 'uber', 'doordash'];
-const WAGE = ['wage', 'wageTr'];
+const WAGE = ['wage', 'wageTr', 'wageSuper', 'wageAnnual'];
 let settings, bound = false, existRev = false, existWage = false, daySeq = 0, expSeq = 0;
 let expected = null; // { cash, transfer, rows, missing } 或 { none: true }
 let filled = null;   // 營業額的填寫日期和填寫人 { at, by }
@@ -155,6 +155,8 @@ async function setDate(d) {
     if (existWage) {
       $('wage').value = blank(r.wageCash !== undefined ? r.wageCash : r.wage);
       $('wageTr').value = blank(r.wageTransfer);
+      $('wageSuper').value = blank(r.wageSuper);
+      $('wageAnnual').value = blank(r.wageAnnual);
     }
     filled = existRev && r.filledAt ? { at: r.filledAt, by: r.filledBy || '' } : null;
     wageFilled = existWage && r.wageAt ? { at: r.wageAt, by: r.wageBy || '' } : null;
@@ -311,26 +313,27 @@ async function submitRev(force) {
 
 async function submitWage(force) {
   const a = readVals(WAGE);
-  if (![a.wage, a.wageTr].every(okNum)) return showMsg('wageMsg', 'err', '薪資請填 0 以上的數字');
-  if (!a.wage && !a.wageTr) return showMsg('wageMsg', 'err', '請填現金或轉帳薪資');
+  if (!WAGE.every(k => okNum(a[k]))) return showMsg('wageMsg', 'err', '薪資請填 0 以上的數字');
+  if (WAGE.every(k => !a[k])) return showMsg('wageMsg', 'err', '請至少填一項薪資');
   const d = $('date').value;
   const btn = $('wageSubmit');
   btn.disabled = true; btn.textContent = '送出中…';
   $('wageMsg').hidden = true;
   try {
     const r = await Api.call({
-      action: 'add', part: 'wage', store, date: d, wageCash: a.wage, wageTransfer: a.wageTr, force: force || existWage,
+      action: 'add', part: 'wage', store, date: d, wageCash: a.wage, wageTransfer: a.wageTr, wageSuper: a.wageSuper, wageAnnual: a.wageAnnual, force: force || existWage,
       expectedWage: expected && !expected.none ? expected.cash : ''
     }, settings);
     if (r.ok) {
-      showMsg('wageMsg', 'ok', `已${existWage ? '更新' : '寫入'} ${esc(store)} ${esc(U.fdw(d))} 的薪資：現金 ${money(r.wageCash)}、轉帳 ${money(r.wageTransfer)}`);
+      showMsg('wageMsg', 'ok', `已${existWage ? '更新' : '寫入'} ${esc(store)} ${esc(U.fdw(d))} 的薪資：` +
+        [['現金', r.wageCash], ['轉帳', r.wageTransfer], ['Super', r.wageSuper], ['Annual', r.wageAnnual]].filter(x => x[1]).map(x => `${x[0]} ${money(x[1])}`).join('、'));
       existWage = true;
       wageFilled = { at: nowStamp(), by: settings.name };
       renderWho();
       Months.reload(d);
     } else if (r.duplicate) {
       const e = r.existing || {};
-      showMsg('wageMsg', 'warn', `${esc(store)} ${esc(U.fdw(d))} 已經有薪資：現金 ${show(e.wageCash)}、轉帳 ${show(e.wageTransfer)}。要覆蓋嗎？` +
+      showMsg('wageMsg', 'warn', `${esc(store)} ${esc(U.fdw(d))} 已經有薪資：現金 ${show(e.wageCash)}、轉帳 ${show(e.wageTransfer)}、Super ${show(e.wageSuper)}、Annual ${show(e.wageAnnual)}。要覆蓋嗎？` +
         `<div class="btns"><button type="button" class="primary" id="wageYes">覆蓋</button><button type="button" class="ghost" id="wageNo">取消</button></div>`);
       $('wageYes').onclick = () => submitWage(true);
       $('wageNo').onclick = () => ($('wageMsg').hidden = true);

@@ -89,7 +89,7 @@ function doPost(e) {
 
     const action = data.action || 'add';
     if (action === 'admin.clear') return json(data.token === TOKEN ? adminClear(data) : { ok: false, error: '只有管理者可以清除資料' });
-    if (action === 'ping') return json({ ok: true, version: 14 });
+    if (action === 'ping') return json({ ok: true, version: 15 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
@@ -165,7 +165,9 @@ function getDay(data) {
     out.note = det.v[DCOL('備註')];
     out.wageCash = det.v[DCOL('現金薪資')] !== '' ? det.v[DCOL('現金薪資')] : v[3];
     out.wageTransfer = det.v[DCOL('轉帳薪資')];
-    if (out.wageTransfer !== '' && out.wageTransfer !== null) out.existsWage = true;
+    out.wageSuper = det.v[DCOL('Super')];
+    out.wageAnnual = det.v[DCOL('Annual')];
+    if ([out.wageTransfer, out.wageSuper, out.wageAnnual].some(x => x !== '' && x !== null && x !== undefined)) out.existsWage = true;
     out.filledAt = fmtStamp(det.v[DCOL('營業額更新時間')], tz);
     out.filledBy = String(det.v[DCOL('營業額填寫人')] || '');
     out.wageAt = fmtStamp(det.v[DCOL('薪資更新時間')], tz);
@@ -224,14 +226,14 @@ const REV_FIELDS = [['eftpos', 'Eftpos'], ['cash', 'Cash'], ['panda', 'Panda'], 
 const DELIVERY_KEYS = ['panda', 'pandaPay', 'uber', 'doordash'];
 const DETAIL_SHEET = '營業額明細';
 const DETAIL_HEADERS = ['營業日期'].concat(REV_FIELDS.map(f => f[1]), ['收入合計', '現金薪資', '轉帳薪資', '備註',
-  '營業額填寫人', '營業額更新時間', '薪資填寫人', '薪資更新時間', '店']);
+  '營業額填寫人', '營業額更新時間', '薪資填寫人', '薪資更新時間', '店', 'Super', 'Annual']);
 const DCOL = h => DETAIL_HEADERS.indexOf(h); // 欄位在明細列裡的位置（0 起算）
 
 function getDetailSheet(ss) {
   const sh = ss.getSheetByName(DETAIL_SHEET);
   if (!sh) return getTableSheet(ss, DETAIL_SHEET, DETAIL_HEADERS, [1]);
   // 舊版的明細分頁補上「店」欄
-  if (sh.getRange(1, DETAIL_HEADERS.length).getValue() === '') sh.getRange(1, DETAIL_HEADERS.length).setValue('店').setFontWeight('bold');
+  DETAIL_HEADERS.forEach((h, i) => { if (sh.getRange(1, i + 1).getValue() === '') sh.getRange(1, i + 1).setValue(h).setFontWeight('bold'); });
   return sh;
 }
 
@@ -317,8 +319,9 @@ function addRevenue(data, d, name) {
 function addWage(data, d, name) {
   const date = String(data.date);
   const cashW = toNum(data.wageCash), trW = toNum(data.wageTransfer);
-  if ([cashW, trW].some(n => isNaN(n) || n < 0)) return { ok: false, error: '薪資必須是 0 以上的數字' };
-  if (!cashW && !trW) return { ok: false, error: '請填現金或轉帳薪資' };
+  const superW = toNum(data.wageSuper), annualW = toNum(data.wageAnnual);
+  if ([cashW, trW, superW, annualW].some(n => isNaN(n) || n < 0)) return { ok: false, error: '薪資必須是 0 以上的數字' };
+  if (!cashW && !trW && !superW && !annualW) return { ok: false, error: '請至少填一項薪資' };
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const store = storeName(data.store);
@@ -329,21 +332,23 @@ function addWage(data, d, name) {
   const old = target.getValue();
   const det = findDetail(ss, date, store);
   const oldTr = det ? det.v[DCOL('轉帳薪資')] : '';
-  const hasExisting = (old !== '' && old !== null) || (oldTr !== '' && oldTr !== null);
+  const oldSuper = det ? det.v[DCOL('Super')] : '', oldAnnual = det ? det.v[DCOL('Annual')] : '';
+  const filled = v => v !== '' && v !== null && v !== undefined;
+  const hasExisting = filled(old) || filled(oldTr) || filled(oldSuper) || filled(oldAnnual);
   if (hasExisting && !data.force) {
-    return { ok: false, duplicate: true, existing: { wageCash: old, wageTransfer: oldTr } };
+    return { ok: false, duplicate: true, existing: { wageCash: old, wageTransfer: oldTr, wageSuper: oldSuper, wageAnnual: oldAnnual } };
   }
   target.setValue(cashW || '');
-  upsertDetail(ss, date, store, { '現金薪資': cashW || '', '轉帳薪資': trW || '', '薪資填寫人': safe(name), '薪資更新時間': new Date() });
+  upsertDetail(ss, date, store, { '現金薪資': cashW || '', '轉帳薪資': trW || '', 'Super': superW || '', 'Annual': annualW || '', '薪資填寫人': safe(name), '薪資更新時間': new Date() });
   const expected = data.expectedWage === '' || data.expectedWage == null ? '' : toNum(data.expectedWage);
   getLogSheet(ss).appendRow([
     new Date(), safe(name), date, (hasExisting ? '覆蓋' : '新增') + `薪資（${store}）`,
     '', '', '', cashW, '',
     `${sheet.getName()}!${target.getA1Notation()}`,
     hasExisting ? `${old === '' ? '-' : old} / 轉帳 ${oldTr === '' ? '-' : oldTr}` : '',
-    trW ? `轉帳薪資 ${trW}` : '', isNaN(expected) ? '' : expected
+    [trW ? `轉帳 ${trW}` : '', superW ? `Super ${superW}` : '', annualW ? `Annual ${annualW}` : ''].filter(Boolean).join('、'), isNaN(expected) ? '' : expected
   ]);
-  return { ok: true, wageCash: cashW, wageTransfer: trW, created, month: `${MONTHS[d.mon - 1]} ${d.y}` };
+  return { ok: true, wageCash: cashW, wageTransfer: trW, wageSuper: superW, wageAnnual: annualW, created, month: `${MONTHS[d.mon - 1]} ${d.y}` };
 }
 
 function add(data) {
