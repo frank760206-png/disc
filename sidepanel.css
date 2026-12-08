@@ -842,3 +842,21 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
   .dtable { font-size: 12.5px; }
   .dtable th, .dtable td { padding: 6px 4px; }
 }
+/* 營業額頁薪資列表：Cash／EFT／Super／Annual 各一欄對齊 */
+.paylist li[data-staff], .paylist li.phead { grid-template-columns: minmax(0, 1fr) repeat(4, 40px) 58px 22px; gap: 3px; }
+.paylist li.phead { display: grid; font-size: 10.5px; color: var(--muted); padding: 0 0 3px; border-top: 0; }
+.paylist li.phead span:not(:first-child) { text-align: right; }
+.paylist li.phead + li { border-top: 1px solid var(--line); }
+.paylist .nm { overflow: hidden; text-overflow: ellipsis; }
+.paylist .v { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; overflow: hidden; }
+.paylist li[data-staff] .a { min-width: 0; font-size: 13px; }
+.paylist li[data-staff] .del { padding: 2px 4px; }
+.paylist li[data-staff] .del { padding: 2px 2px; }
+.paylist li[data-staff] .nm { font-size: 14px; }
+@media (max-width: 600px) {
+  #wages .dtable { font-size: 12px; }
+  #wages .dtable th, #wages .dtable td { padding: 6px 3px; }
+  #wages .dtable td.dt { font-size: 12px; }
+  .dtable .st { font-size: 9.5px; padding: 0 3px; }
+}
+.dtable td.nm small.note { white-space: nowrap; }

@@ -112,11 +112,11 @@ function renderByDate(items) {
   const rows = Object.keys(days).sort().reverse().map(d => {
     const list = days[d], sum = list.reduce((a, x) => a + x.amount, 0);
     return list.map((x, i) => `<tr${i === 0 ? ' class="dstart"' : ''}>` +
-      (i === 0 ? `<td class="dt" rowspan="${list.length}">${esc(U.fd(d, true))}<small>${esc(U.wd(d))}・${fmtAmt(sum)}</small></td>` : '') +
-      (P.store ? '' : `<td>${storeTag(x.store)}</td>`) + `<td class="mut">${esc(x.cat || '')}</td><td class="wrap">${esc(x.item)}</td><td class="mut">${esc(x.pay)}</td>` +
+      (i === 0 ? `<td class="dt" rowspan="${list.length}">${esc(U.fdw(d))}<small>${fmtAmt(sum)}</small></td>` : '') +
+      `<td>${storeTag(x.store)}</td>` + `<td class="mut">${esc(x.cat || '')}</td><td class="wrap">${esc(x.item)}</td><td class="mut">${esc(x.pay)}</td>` +
       `<td class="num">${fmtAmt(x.amount)}</td><td class="x"><button type="button" class="del" data-id="${esc(x.id)}" title="刪除這筆" aria-label="刪除 ${esc(x.item)}">×</button></td></tr>`).join('');
   }).join('');
-  return `<div class="tscroll"><table class="dtable"><thead><tr><th>日期</th>${P.store ? '' : '<th>店</th>'}<th>分類</th><th>項目</th><th>付款</th><th class="num">金額</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="tscroll"><table class="dtable"><thead><tr><th>日期</th><th>店</th><th>分類</th><th>項目</th><th>付款</th><th class="num">金額</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 // 依項目／依分類：同一組的加在一起，花最多的在上面

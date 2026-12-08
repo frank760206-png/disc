@@ -74,9 +74,9 @@ function msg(type, text) {
   m.className = 'msg ' + type; m.textContent = text; m.hidden = false;
 }
 
-const storeTag = c => `<i class="st" data-st="${esc(c)}" title="${esc(c)}">${esc(U.storeLetter(c))}</i>`;
-// 日期格：12/8 下面一行寫星期和當天小計
-const dateCell = (d, n, sum) => `<td class="dt" rowspan="${n}">${esc(U.fd(d, true))}<small>${esc(U.wd(d))}・${fmtAmt(sum)}</small></td>`;
+const storeTag = c => `<i class="st" data-st="${esc(c)}">${esc(c)}</i>`;
+// 日期格：12/8（二），下面一行寫當天小計
+const dateCell = (d, n, sum) => `<td class="dt" rowspan="${n}">${esc(U.fdw(d))}<small>${fmtAmt(sum)}</small></td>`;
 const noteOf = g => (g.notes.length ? `<small class="note">${esc(g.notes.join('・'))}</small>` : '');
 
 function render() {
@@ -105,9 +105,10 @@ function render() {
   $('wgList').innerHTML = P.mode === 'staff' ? renderByStaff(items, total) : renderByDate(items);
 }
 
-// 這個月有用到的方式才列欄位（沒有 Annual 就不佔位子）
-const usedMethods = items => U.PAY_METHODS.filter(m => items.some(x => x.method === m));
-const cell = v => (v ? fmtAmt(v) : '<span class="mut">—</span>');
+// 四種方式都列出來，空的顯示「—」，才看得出哪裡沒填
+const usedMethods = () => U.PAY_METHODS;
+// 各方式的金額不加 $（欄名已經寫了），合計才加
+const cell = v => (v ? Number(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 }) : '<span class="mut">–</span>');
 
 // 依日期：新的日子在上面，同一天同一間店同一個人合成一列；日期格合併，下面寫當天小計
 function renderByDate(items) {
@@ -119,11 +120,11 @@ function renderByDate(items) {
     const groups = U.groupPay(list, x => x.store + '|' + x.staff);
     return groups.map((g, i) => `<tr${i === 0 ? ' class="dstart"' : ''}>` +
       (i === 0 ? dateCell(d, groups.length, sum) : '') +
-      `<td class="nm">${P.store ? '' : storeTag(g.store)}${esc(g.staff)}${noteOf(g)}</td>` + ms.map(m => `<td class="num">${cell(g.by[m])}</td>`).join('') +
+      `<td>${storeTag(g.store)}</td><td class="nm">${esc(g.staff)}${noteOf(g)}</td>` + ms.map(m => `<td class="num">${cell(g.by[m])}</td>`).join('') +
       `<td class="num b">${fmtAmt(g.total)}</td>` +
       `<td class="x"><button type="button" class="del" data-id="${esc(g.ids.join(','))}" title="刪除" aria-label="刪除 ${esc(g.staff)}">×</button></td></tr>`).join('');
   }).join('');
-  return `<div class="tscroll"><table class="dtable"><thead><tr><th>日期</th><th>員工</th>${ms.map(m => `<th class="num">${m}</th>`).join('')}<th class="num">合計</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="tscroll"><table class="dtable"><thead><tr><th>日期</th><th>店</th><th>員工</th>${ms.map(m => `<th class="num">${m}</th>`).join('')}<th class="num">合計</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 // 依員工：這個月每個人領了多少，領最多的在上面

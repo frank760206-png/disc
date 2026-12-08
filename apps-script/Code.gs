@@ -964,9 +964,12 @@ function getPaySheet(ss, create) {
 function payRows(sheet) {
   return readRows(sheet, PAY_HEADERS.length).map((r, i) => ({
     row: i + 2, date: fmtDate(r[0]), staff: String(r[1]), method: payMethod(r[2]), amount: toNum(r[3]),
-    store: storeName(r[4]), note: String(r[5] || ''), by: String(r[6] || ''), id: String(r[8])
+    store: storeName(r[4]), note: String(r[5] || ''), by: String(r[6] || ''), id: String(r[8]),
+    at: r[7] instanceof Date ? r[7].getTime() : 0
   })).filter(x => x.date && x.id);
 }
+// 依日期、再依第一次記錄的時間排（更新過的人維持原本的位置）
+const payOrder = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.at - b.at) || (a.row - b.row));
 
 const payTotals = items => {
   const t = { total: 0 };
@@ -981,7 +984,7 @@ function payList(data) {
   parseDay(date);
   const store = storeName(data.store);
   const sheet = getPaySheet(SpreadsheetApp.getActiveSpreadsheet(), false);
-  const items = sheet ? payRows(sheet).filter(x => x.date === date && x.store === store).map(({ row, ...x }) => x) : [];
+  const items = sheet ? payRows(sheet).filter(x => x.date === date && x.store === store).sort(payOrder).map(({ row, at, ...x }) => x) : [];
   return { ok: true, items, totals: payTotals(items) };
 }
 
@@ -990,10 +993,9 @@ function payRange(data) {
   const from = String(data.from || ''), to = String(data.to || '');
   parseDay(from); parseDay(to);
   const sheet = getPaySheet(SpreadsheetApp.getActiveSpreadsheet(), false);
-  let items = sheet ? payRows(sheet).filter(x => x.date >= from && x.date <= to).map(({ row, ...x }) => x) : [];
+  let items = sheet ? payRows(sheet).filter(x => x.date >= from && x.date <= to).sort(payOrder).map(({ row, at, ...x }) => x) : [];
   if (data.store) items = items.filter(x => x.store === storeName(data.store));
   if (data.staff) items = items.filter(x => x.staff === String(data.staff));
-  items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   return { ok: true, items, totals: payTotals(items) };
 }
 
@@ -1030,12 +1032,14 @@ function payAdd(data) {
   const sheet = getPaySheet(ss, true);
   const by = String(data.name || '');
   const now = new Date();
-  let old = [];
+  let old = [], first = now;
   if (data.replace) {
     old = payRows(sheet).filter(x => x.date === date && x.store === store && x.staff === staff);
+    // 記錄時間沿用第一次新增的時間，列表才會維持原本的順序
+    old.forEach(h => { if (h.at && h.at < first.getTime()) first = new Date(h.at); });
     old.slice().sort((a, b) => b.row - a.row).forEach(h => sheet.deleteRow(h.row));
   }
-  todo.forEach(([m, a]) => sheet.appendRow([date, safe(staff), m, Math.round(a * 100) / 100, store, safe(note), safe(by), now, Utilities.getUuid().slice(0, 8)]));
+  todo.forEach(([m, a]) => sheet.appendRow([date, safe(staff), m, Math.round(a * 100) / 100, store, safe(note), safe(by), first, Utilities.getUuid().slice(0, 8)]));
   paySync(ss, date, store);
   const cash = todo.filter(x => x[0] === 'Cash').reduce((s, x) => s + x[1], 0);
   getLogSheet(ss).appendRow([now, safe(by), date, `${old.length ? '更新' : '新增'}薪資（${store}）`, '', '', '', cash || '', '',

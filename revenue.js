@@ -355,8 +355,12 @@ function renderPay(r) {
   // 同一個人合成一行：名字　Cash $500 / EFT $300　合計
   const groups = U.groupPay(payItems);
   payGroups = new Map(groups.map(g => [g.staff, g]));
+  // 四種方式各一欄，數字對齊；上面一列是欄名
+  const num = v => (v ? Number(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 }) : '');
   $('payList').innerHTML = groups.length
-    ? groups.map(g => `<li data-staff="${esc(g.staff)}" title="${esc(g.notes.join('・') || '點一下修改')}"><span class="nm">${esc(g.staff)}</span><span class="pl">${esc(U.payLine(g))}</span>` +
+    ? `<li class="phead"><span>員工</span>${U.PAY_METHODS.map(m => `<span>${m}</span>`).join('')}<span>合計</span><span></span></li>` +
+      groups.map(g => `<li data-staff="${esc(g.staff)}" title="${esc(g.notes.join('・') || '點一下修改')}"><span class="nm">${esc(g.staff)}</span>` +
+        U.PAY_METHODS.map(m => `<span class="v">${num(g.by[m])}</span>`).join('') +
         `<span class="a">${fmtAmt(g.total)}</span><button type="button" class="del" data-id="${esc(g.ids.join(','))}" title="刪除 ${esc(g.staff)} 這天的薪資" aria-label="刪除 ${esc(g.staff)}">×</button></li>`).join('')
     : `<li class="empty">${r ? '這天還沒有記薪資' : '讀取中…'}</li>`;
   const parts = U.PAY_METHODS.filter(m => t[m]).map(m => `${m} <b>${fmtAmt(t[m])}</b>`);
