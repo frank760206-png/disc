@@ -93,7 +93,7 @@ function doPost(e) {
 
     const action = data.action || 'add';
     if (action === 'admin.clear') return json(data.token === TOKEN ? adminClear(data) : { ok: false, error: '只有管理者可以清除資料' });
-    if (action === 'ping') return json({ ok: true, version: 19 });
+    if (action === 'ping') return json({ ok: true, version: 20 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
@@ -844,7 +844,9 @@ function col(n) {
 
 const EXPENSE_SHEET = '支出';
 const EXPENSE_HEADERS = ['日期', '項目', '金額', '付款方式', '填寫人', '記錄時間', 'ID', '分類', '店'];
-const EXPENSE_CATS = ['材料', '設備']; // 預設分類，使用者可以再新增
+const EXPENSE_CATS = ['Ingredients', 'Equipment']; // 預設分類，使用者可以再新增
+const CAT_SHEET = '支出分類'; // 一列一個分類，App 的下拉選單照這裡的順序
+const CAT_RENAME = { '材料': 'Ingredients', '設備': 'Equipment' }; // 搬到試算表時順便改成英文
 
 function getExpenseSheet(ss, create) {
   const s = ss.getSheetByName(EXPENSE_SHEET);
@@ -867,21 +869,55 @@ function expenseRows(sheet) {
   }));
 }
 
-// 支出分類：存在指令碼屬性，所有裝置共用
+// 支出分類：放在「支出分類」分頁，一列一個，在試算表改名、刪除、排序都可以
+function getCatSheet(ss) {
+  let sh = ss.getSheetByName(CAT_SHEET);
+  if (sh) return sh;
+  // 第一次：把原本存在指令碼屬性的分類搬過來（材料、設備改成英文），支出明細裡的分類也一起改
+  // （兩個請求同時第一次進來時，後到的那個 insertSheet 會失敗，就直接用已經建好的）
+  {
+    let old = null;
+    try { old = JSON.parse(PropertiesService.getScriptProperties().getProperty('expenseCats') || 'null'); } catch (e) {}
+    const cats = [];
+    (Array.isArray(old) && old.length ? old : EXPENSE_CATS).forEach(c => {
+      const n = CAT_RENAME[c] || String(c);
+      if (n && cats.indexOf(n) < 0) cats.push(n);
+    });
+    try { sh = ss.insertSheet(CAT_SHEET); } catch (e) { return ss.getSheetByName(CAT_SHEET); }
+    sh.getRange(1, 1).setValue('分類').setFontWeight('bold').setBackground('#eef2f7');
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(1, 180);
+    sh.getRange(1, 1, sh.getMaxRows(), 1).setNumberFormat('@');
+    if (cats.length) sh.getRange(2, 1, cats.length, 1).setValues(cats.map(c => [c]));
+    const ex = getExpenseSheet(ss, false);
+    if (ex && ex.getLastRow() > 1) {
+      const rg = ex.getRange(2, 8, ex.getLastRow() - 1, 1);
+      const vals = rg.getValues();
+      if (vals.some(r => CAT_RENAME[r[0]])) rg.setValues(vals.map(r => [CAT_RENAME[r[0]] || r[0]]));
+    }
+    return sh;
+  }
+}
+
 function expenseCats() {
-  try {
-    const v = JSON.parse(PropertiesService.getScriptProperties().getProperty('expenseCats') || 'null');
-    if (Array.isArray(v) && v.length) return v;
-  } catch (e) {}
-  return EXPENSE_CATS.slice();
+  const sh = getCatSheet(SpreadsheetApp.getActiveSpreadsheet());
+  const n = sh.getLastRow() - 1;
+  const cats = [];
+  if (n > 0) sh.getRange(2, 1, n, 1).getDisplayValues().forEach(r => {
+    const c = String(r[0]).trim();
+    if (c && cats.indexOf(c) < 0) cats.push(c);
+  });
+  return cats.length ? cats : EXPENSE_CATS.slice();
 }
 
 function expenseAddCat(data) {
   const name = String(data.cat || '').trim().slice(0, 20); // data.name 是填寫人，不能用
-  if (!name) throw new Error('請填分類名稱');
+  if (!name) throw new Error('Enter a category name');
   const cats = expenseCats();
-  if (cats.indexOf(name) < 0) cats.push(name);
-  PropertiesService.getScriptProperties().setProperty('expenseCats', JSON.stringify(cats));
+  if (cats.indexOf(name) < 0) {
+    getCatSheet(SpreadsheetApp.getActiveSpreadsheet()).appendRow([safe(name)]);
+    cats.push(name);
+  }
   return { ok: true, cats };
 }
 
@@ -918,7 +954,8 @@ function expenseAdd(data) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = getExpenseSheet(ss, true);
   const id = Utilities.getUuid().slice(0, 8);
-  const cat = String(data.cat || '').trim().slice(0, 20);
+  const raw = String(data.cat || '').trim().slice(0, 20);
+  const cat = CAT_RENAME[raw] || raw; // 舊畫面還留著中文分類時，照樣存成英文
   const store = String(data.store || '').trim().slice(0, 20); // 空白＝共用
   sheet.appendRow([date, safe(item), amount, pay, safe(String(data.name || '')), new Date(), id, safe(cat), safe(store)]);
   return expenseList({ date });
