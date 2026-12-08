@@ -183,13 +183,14 @@
 
       <div class="sechead"><h2>薪資</h2><b id="payTotal">$0</b></div>
       <div class="revbox expbox paybox" id="payBox">
-        <div id="payHours" class="payhours"></div>
-        <div class="expadd">
-          <select id="payStaff" aria-label="員工"></select>
-          <select id="payMethod" aria-label="方式"><option>現金</option><option>轉帳</option><option>Super</option><option>Annual</option></select>
-          <input id="payAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="金額" aria-label="薪資金額">
-          <input id="payNote" type="text" maxlength="80" placeholder="備註（選填）" aria-label="薪資備註">
+        <select id="payStaff" class="paystaff" aria-label="員工"></select>
+        <div class="row2 inline">
+          <div class="inl"><label for="payCash">現金</label><input id="payCash" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+          <div class="inl"><label for="payTr">轉帳</label><input id="payTr" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+          <div class="inl"><label for="paySuper">Super</label><input id="paySuper" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+          <div class="inl"><label for="payAnnual">Annual</label><input id="payAnnual" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
         </div>
+        <input id="payNote" class="paynote" type="text" maxlength="80" placeholder="備註（選填）" aria-label="薪資備註">
         <button type="button" id="payAdd" class="primary wide" title="新增這筆薪資">新增</button>
         <div id="payMsg" class="msg" hidden></div>
         <ul id="payList" class="explist paylist"></ul>

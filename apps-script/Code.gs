@@ -993,24 +993,28 @@ function paySync(ss, date, store) {
   if (items.length || findDetail(ss, date, store)) upsertDetail(ss, date, store, fields);
 }
 
+// 一次送出一個人的多種方式：amounts = { 現金: 175, 轉帳: 0, Super: 20, Annual: 0 }，有填的各記一列
 function payAdd(data) {
   const date = String(data.date || '');
   parseDay(date);
   const staff = String(data.staff || '').trim().slice(0, 30); // data.name 是填寫人，不能用
-  const amount = Number(data.amount);
-  const method = PAY_METHODS.indexOf(data.method) >= 0 ? data.method : '現金';
   if (!staff) throw new Error('請選員工');
-  if (!isFinite(amount) || amount <= 0) throw new Error('金額要大於 0');
+  const amounts = data.amounts || { [data.method || '現金']: data.amount };
+  const list = PAY_METHODS.map(m => [m, Number(amounts[m] || 0)]);
+  if (list.some(x => !isFinite(x[1]) || x[1] < 0)) throw new Error('金額要是 0 以上的數字');
+  const todo = list.filter(x => x[1] > 0);
+  if (!todo.length) throw new Error('請至少填一個金額');
   const store = storeName(data.store);
   const note = String(data.note || '').trim().slice(0, 80);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = getPaySheet(ss, true);
-  const id = Utilities.getUuid().slice(0, 8);
   const by = String(data.name || '');
-  sheet.appendRow([date, safe(staff), method, Math.round(amount * 100) / 100, store, safe(note), safe(by), new Date(), id]);
+  const now = new Date();
+  todo.forEach(([m, a]) => sheet.appendRow([date, safe(staff), m, Math.round(a * 100) / 100, store, safe(note), safe(by), now, Utilities.getUuid().slice(0, 8)]));
   paySync(ss, date, store);
-  getLogSheet(ss).appendRow([new Date(), safe(by), date, `新增薪資（${store}）`, '', '', '', method === '現金' ? amount : '', '',
-    PAY_SHEET, '', `${safe(staff)} ${method} ${amount}${note ? '｜' + safe(note) : ''}`, '']);
+  const cash = todo.filter(x => x[0] === '現金').reduce((s, x) => s + x[1], 0);
+  getLogSheet(ss).appendRow([now, safe(by), date, `新增薪資（${store}）`, '', '', '', cash || '', '',
+    PAY_SHEET, '', `${safe(staff)} ` + todo.map(x => `${x[0]} ${x[1]}`).join('、') + (note ? '｜' + safe(note) : ''), '']);
   return payList({ date, store });
 }
 
