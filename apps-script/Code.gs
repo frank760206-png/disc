@@ -10,8 +10,8 @@
 // ★ 請改成你自己的密碼，擴充功能的設定頁要填一樣的
 const TOKEN = '請改成你自己的密碼';
 
-const MAIN_SHEET = '工作表1';
-const MAIN_STORE = 'MC'; // 工作表1 是 MC 的營業額；其他店各用一個同名分頁（例如「QV」），格式跟工作表1 一樣
+const MAIN_SHEET = 'MC'; // 原本叫「工作表1」，已改名成 MC
+const MAIN_STORE = 'MC'; // 「MC」分頁是 MC 的營業額；其他店各用一個同名分頁（例如「QV」），格式跟工作表1 一樣
 const LOG_SHEET = '更動紀錄';
 const LOG_HEADERS = ['送出時間', '填寫人', '營業日期', '動作', 'Card', 'Cash', 'Panda', 'Wage',
   '收入合計', '寫入位置', '覆蓋前的值（Card/Cash/Panda/Wage）', '備註', '排班應付現金薪資'];
@@ -89,7 +89,7 @@ function doPost(e) {
 
     const action = data.action || 'add';
     if (action === 'admin.clear') return json(data.token === TOKEN ? adminClear(data) : { ok: false, error: '只有管理者可以清除資料' });
-    if (action === 'ping') return json({ ok: true, version: 16 });
+    if (action === 'ping') return json({ ok: true, version: 17 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
