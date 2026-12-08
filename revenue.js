@@ -250,7 +250,7 @@ function nowStamp() {
 // ---------- 當日材料支出 ----------
 const NEW_CAT = '__new__';
 const PAY_EN = { '現金': 'Cash', '刷卡': 'Card', '轉帳': 'Transfer' }; // 試算表存中文，畫面顯示英文
-let cats = ['材料', '設備'], lastCat = '';
+let cats = ['Ingredients', 'Equipment'], lastCat = '';
 
 function renderCats() {
   const cur = cats.includes(lastCat) ? lastCat : cats[0];
