@@ -19,8 +19,8 @@
   --pool: 176px;
   --toph: 46px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+/* 深色：跟系統走，或在設定裡固定淺色／深色（html 的 data-theme） */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
     --bg: #17191d;
     --panel: #1f2227;
     --fg: #e6eaef;
@@ -36,8 +36,25 @@
     --ok: #6fd08f;
     --ok-bg: #173a26;
     --shadow: 0 6px 24px rgba(0, 0, 0, .5);
-  }
-}
+    color-scheme: dark; } }
+:root[data-theme="dark"] {
+    --bg: #17191d;
+    --panel: #1f2227;
+    --fg: #e6eaef;
+    --muted: #98a2ad;
+    --line: #2c3138;
+    --line-strong: #3a4049;
+    --accent: #5b8def;
+    --accent-fg: #0b1220;
+    --warn: #f0a35b;
+    --warn-bg: #3a2a16;
+    --err: #f39b93;
+    --err-bg: #3b1d1b;
+    --ok: #6fd08f;
+    --ok-bg: #173a26;
+    --shadow: 0 6px 24px rgba(0, 0, 0, .5);
+    color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {

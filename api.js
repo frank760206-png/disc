@@ -7,7 +7,7 @@ const Api = {
 
   async call(payload, settings) {
     const s = settings || (await Api.getSettings());
-    if (!s.url) throw new Error('尚未設定試算表網址');
+    if (!s.url) throw new Error('Sheet URL not set');
     let res;
     try {
       res = await fetch(s.url, {
@@ -21,7 +21,7 @@ const Api = {
         credentials: 'omit'
       });
     } catch (e) {
-      throw new Error('連不到伺服器，請檢查網路或網址');
+      throw new Error('Cannot reach server. Check network or URL');
     }
     const text = await res.text();
     let r;
@@ -31,7 +31,7 @@ const Api = {
       throw new Error(describeBadResponse(res, text));
     }
     if (r && r.ok === false && /未知的動作/.test(r.error || '')) {
-      throw new Error('試算表的程式還是舊版，請更新 Apps Script 並部署新版本');
+      throw new Error('Apps Script is outdated. Deploy a new version');
     }
     return r;
   }
@@ -46,18 +46,18 @@ function describeBadResponse(res, text) {
   const where = `（HTTP ${res.status}，${res.url.split('?')[0]}）`;
 
   if (/accounts\.google\.com|ServiceLogin|登入|Sign in/i.test(res.url + title)) {
-    return '被導到 Google 登入頁：部署的存取權不是「所有人」，或公司 Workspace 帳號不允許對外公開。' + where;
+    return 'Redirected to Google sign-in: deployment access is not "Anyone".' + where;
   }
   if (/指令碼函式|Script function not found/i.test(body)) {
-    return '部署的版本裡沒有程式碼：請在 Apps Script 貼上 Code.gs、按儲存，再到「管理部署作業」發布「新版本」。' + where;
+    return 'Deployment has no code. Paste Code.gs, save, and deploy a new version.' + where;
   }
   if (/找不到|not found|無法開啟|unable to open/i.test(title + body)) {
-    return '找不到這個部署：網址可能貼錯、部署已被封存，或貼成了「測試部署」的網址。' + where;
+    return 'Deployment not found. Check the URL.' + where;
   }
   if (/doPost|ReferenceError|TypeError|SyntaxError|Exception|錯誤|Error/i.test(body)) {
-    return 'Apps Script 程式執行出錯：' + body.slice(0, 160) + where;
+    return 'Apps Script error: ' + body.slice(0, 160) + where;
   }
-  return '伺服器回傳的不是預期的資料：' + (title || body.slice(0, 160) || '（空白）') + where;
+  return 'Unexpected response: ' + (title || body.slice(0, 160) || '(empty)') + where;
 }
 
 function todayStr() {

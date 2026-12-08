@@ -123,7 +123,7 @@ async function loadWeek(ws, opts = {}) {
   try {
     const r = await Api.call({ action: 'schedule.get', weekStart: ws }, S.settings);
     if (seq !== S.loadSeq) return;
-    if (!r.ok) throw new Error(r.error || '讀取失敗');
+    if (!r.ok) throw new Error(r.error || 'Load failed');
     if (r.staff && r.staff.length && !S.dirty) S.staff = r.staff.map(normStaff);
     if (S.dirty) scheduleSave(0); // 本機有還沒存上去的修改，以本機為準
     else { S.shifts = withIds(r.shifts); S.offs = r.offs || []; }
@@ -137,7 +137,7 @@ async function loadWeek(ws, opts = {}) {
     if (seq === S.loadSeq) {
       S.saveError = e.message;
       renderSaveState();
-      toast('讀取失敗：' + e.message);
+      toast('Load failed: ' + e.message);
     }
   } finally {
     if (seq === S.loadSeq) $('loading').hidden = true;
@@ -200,13 +200,13 @@ async function doSave() {
   const snapshot = JSON.stringify([shifts, offs, S.staff]);
   try {
     const r = await Api.call({ action: 'schedule.save', weekStart: ws, shifts, offs, staff: S.staff, prefs: prefsForServer() }, S.settings);
-    if (!r.ok) throw new Error(r.error || '儲存失敗');
+    if (!r.ok) throw new Error(r.error || 'Save failed');
     if (S.weekStart === ws && snapshot === JSON.stringify([plainShifts(), S.offs, S.staff])) S.dirty = false;
     if (S.weekStart === ws) persistLocal();
     else chrome.storage.local.set({ ['week:' + ws]: { shifts, offs, dirty: false } });
     S.saveError = null;
     S.lastSaved = new Date();
-    if (r.viewError) toast('班表已存，但「班表」分頁排版失敗：' + r.viewError);
+    if (r.viewError) toast('Saved, but the roster sheet layout failed: ' + r.viewError);
   } catch (e) {
     S.saveError = e.message;
   } finally {
@@ -252,10 +252,10 @@ function render() {
   const isThis = days.includes(todayStr());
   const narrow = rightWidth() < 460;
   $('weekLabel').textContent = `${U.fd(days[0], narrow)} – ${U.fd(days[6], narrow)}`;
-  $('weekLabel').title = `${U.fdw(days[0])} – ${U.fdw(days[6])}，按一下選日期`;
+  $('weekLabel').title = `${U.fdw(days[0])} – ${U.fdw(days[6])}, tap to pick`;
   $('weekLabel').classList.toggle('now', isThis);
   $('thisWeek').hidden = isThis;
-  $('viewMode').title = '排列方式：' + (S.view === 'auto' ? `自動（目前是${effectiveView() === 'week' ? '一週' : '單日'}）` : S.view === 'week' ? '一週' : '單日');
+  $('viewMode').title = 'Layout: ' + (S.view === 'auto' ? `Auto (${effectiveView() === 'week' ? 'week' : 'day'})` : S.view === 'week' ? 'Week' : 'Day');
   renderStoreFilter();
   renderStaff();
   renderDayTabs();
@@ -267,17 +267,17 @@ function renderSaveState() {
   const el = $('saveState');
   el.className = 'savestate';
   el.title = '';
-  if (S.saving) { el.classList.add('busy'); el.textContent = '儲存中'; }
-  else if (S.saveError) { el.classList.add('err'); el.textContent = '未儲存・重試'; el.title = S.saveError; }
-  else if (S.dirty) { el.textContent = '待儲存'; }
-  else if (S.lastSaved) { el.textContent = '已儲存'; el.title = '儲存時間 ' + S.lastSaved.toLocaleTimeString(); }
+  if (S.saving) { el.classList.add('busy'); el.textContent = 'Saving'; }
+  else if (S.saveError) { el.classList.add('err'); el.textContent = 'Not saved · retry'; el.title = S.saveError; }
+  else if (S.dirty) { el.textContent = 'Unsaved'; }
+  else if (S.lastSaved) { el.textContent = 'Saved'; el.title = 'Saved ' + S.lastSaved.toLocaleTimeString(); }
   else { el.textContent = ''; }
 }
 
 function renderStoreFilter() {
   const opts = ['all'].concat(U.prefs.stores);
   $('storeFilter').innerHTML = opts.map(c => `<button data-store="${esc(c)}" class="${S.storeFilter === c ? 'on' : ''}"
-    ${c === 'all' ? 'title="顯示全部的店"' : `title="只看 ${esc(c)}" style="--sc:${U.storeColor(c)}"`}>${c === 'all' ? '全部' : esc(c)}</button>`).join('');
+    ${c === 'all' ? 'title="All stores"' : `title="Only ${esc(c)}" style="--sc:${U.storeColor(c)}"`}>${c === 'all' ? 'All' : esc(c)}</button>`).join('');
 }
 
 function storeBadge(code, full) {
@@ -288,7 +288,7 @@ function storeBadge(code, full) {
 function renderStaff() {
   const box = $('staffList');
   if (!S.staff.length) {
-    box.innerHTML = '<div class="empty">還沒有員工，先在下面新增</div>';
+    box.innerHTML = '<div class="empty">No staff yet. Add below.</div>';
     return;
   }
   const days = weekDays();
@@ -303,17 +303,17 @@ function renderStaff() {
         const work = S.shifts.some(s => s.name === p.name && s.date === d);
         const off = isOff(p.name, d);
         const st = work ? 'on' : off ? 'off' : 'free';
-        const tip = `${U.fdw(d)}：${work ? '上班' : off ? 'off（點一下取消）' : '沒排班（點一下設成 off）'}`;
-        return `<span class="${st}" data-wkday="${d}" title="${tip}">${wd(d)}</span>`;
+        const tip = `${U.fdw(d)}: ${work ? 'working' : off ? 'off (tap to undo)' : 'free (tap for off)'}`;
+        return `<span class="${st}" data-wkday="${d}" title="${tip}">${wd(d).charAt(0)}</span>`;
       }).join('')}</div>`;
     } else {
-      second = `<div class="cs"><span class="h">這週 ${hrs(m)}h</span></div>`;
+      second = `<div class="cs"><span class="h">This week ${hrs(m)}h</span></div>`;
     }
     return `<div class="card${over ? ' over' : ''}${hid ? ' hid' : ''}${S.focus === p.name ? ' focus' : ''}" data-name="${esc(p.name)}" style="--c:${staffColor(p)}"
-      title="${esc(p.name)}：這週 ${hrs(m)} 小時${p.note ? '\n備註：' + esc(p.note) : ''}\n拖到行事曆上排班，點一下編輯">
-      <button class="eye" data-eye="${esc(p.name)}" title="${hid ? '在行事曆顯示' : '在行事曆隱藏'}" aria-label="${hid ? '顯示' : '隱藏'}">${hid ? EYE_OFF : EYE}</button>
+      title="${esc(p.name)}: ${hrs(m)}h this week${p.note ? '\nNote: ' + esc(p.note) : ''}\nDrag to roster, tap to edit">
+      <button class="eye" data-eye="${esc(p.name)}" title="${hid ? 'Show' : 'Hide'}" aria-label="${hid ? 'Show' : 'Hide'}">${hid ? EYE_OFF : EYE}</button>
       <div class="cn"><span class="nm">${esc(p.name)}</span>${storeBadge(p.store, true)}</div>
-      <button class="cmode" title="切換：${S.cardMode === 'days' ? '看時數' : '看上班日'}" aria-label="切換顯示">${S.cardMode === 'days' ? 'h' : '週'}</button>
+      <button class="cmode" title="Switch: ${S.cardMode === 'days' ? 'hours' : 'days'}" aria-label="Switch">${S.cardMode === 'days' ? 'h' : 'wk'}</button>
       ${second}
       ${p.note ? `<div class="cnote">${esc(p.note)}</div>` : ''}
     </div>`;
@@ -327,7 +327,7 @@ function renderDayTabs() {
   const t = todayStr();
   nav.innerHTML = weekDays().map((d, i) => {
     const n = new Set(S.shifts.filter(s => s.date === d).map(s => s.name)).size;
-    return `<button data-day="${i}" title="${U.fdw(d)}${n ? ' · ' + n + ' 人上班' : ' · 休'}" class="${i === S.day ? 'on' : ''}${d === t ? ' today' : ''}">
+    return `<button data-day="${i}" title="${U.fdw(d)}${n ? ' · ' + n + ' staff' : ' · none'}" class="${i === S.day ? 'on' : ''}${d === t ? ' today' : ''}">
       <b>${U.fd(d, true)}</b><span>${wd(d)}</span></button>`;
   }).join('');
 }
@@ -371,7 +371,7 @@ async function exportPdf() {
   const days = weekDays();
   const names = S.staff.map(p => p.name).filter(n => !S.hidden.has(n));
   const data = {
-    title: `班表 ${U.fdw(days[0])} – ${U.fdw(days[6])}`,
+    title: `Roster ${U.fdw(days[0])} – ${U.fdw(days[6])}`,
     days: days.map(d => ({ date: d, label: U.fd(d, true), wd: wd(d), today: false })),
     rows: names.map(n => ({
       name: n,
@@ -381,7 +381,7 @@ async function exportPdf() {
       })
     })),
     stores: U.prefs.stores.map(c => ({ code: U.storeLetter(c), name: c, color: U.storeColor(c) })),
-    printed: new Date().toLocaleString('zh-TW')
+    printed: new Date().toLocaleString('en-AU')
   };
   await chrome.storage.local.set({ printData: data });
   chrome.tabs.create({ url: chrome.runtime.getURL('print.html') });
@@ -393,21 +393,21 @@ function dayFoot(d) {
   U.prefs.stores.forEach(k => (per[k] = { min: 0 }));
   let tMin = 0;
   list.forEach(s => {
-    const k = s.store || '未分店';
+    const k = s.store || '—';
     per[k] = per[k] || { min: 0 };
     per[k].min += dur(s);
   });
   const storeRows = Object.keys(per).map(k =>
-    `<div class="fr fs"><span class="fn">${U.prefs.stores.includes(k) ? storeBadge(k) : '未分店'}</span><span class="fv">${footVal(per[k].min)}</span></div>`).join('');
+    `<div class="fr fs"><span class="fn">${U.prefs.stores.includes(k) ? storeBadge(k) : '—'}</span><span class="fv">${footVal(per[k].min)}</span></div>`).join('');
 
   const names = [...new Set(list.map(s => s.name))]
     .sort((a, b) => S.staff.findIndex(p => p.name === a) - S.staff.findIndex(p => p.name === b));
   const rows = names.map(n => {
     const m = minutesOf(n, d);
     tMin += m;
-    return `<div class="fr${S.hidden.has(n) ? ' hid' : ''}" title="${esc(`${n}：${hrs(m)} 小時`)}"><span class="fn">${esc(n)}</span><span class="fv">${footVal(m)}</span></div>`;
+    return `<div class="fr${S.hidden.has(n) ? ' hid' : ''}" title="${esc(`${n}: ${hrs(m)}h`)}"><span class="fn">${esc(n)}</span><span class="fv">${footVal(m)}</span></div>`;
   }).join('');
-  const total = `<div class="fr ftot"><span class="fn">合計</span><span class="fv">${footVal(tMin)}</span></div>`;
+  const total = `<div class="fr ftot"><span class="fn">Total</span><span class="fv">${footVal(tMin)}</span></div>`;
   return `<div class="fsum top">${storeRows}${total}</div>${rows}`;
 }
 
@@ -430,8 +430,8 @@ function renderGrid() {
     const n = new Set(S.shifts.filter(s => s.date === d).map(s => s.name)).size;
     const offs = S.offs.filter(o => o.date === d);
     return `<div class="dh${d === t ? ' today' : ''}" title="${U.fdw(d)}">
-      <b>${U.fd(d, true)} ${wd(d)}</b><span class="cnt">${n ? n + ' 人' : '休'}</span>
-      ${isWeek ? `<span class="colrz" data-idx="${days.indexOf(d)}" title="拖拉調整這天的寬度，點兩下恢復自動"></span>` : ''}
+      <b>${U.fd(d, true)} ${wd(d)}</b><span class="cnt">${n ? n + ' staff' : '—'}</span>
+      ${isWeek ? `<span class="colrz" data-idx="${days.indexOf(d)}" title="Drag to resize, double-click for auto"></span>` : ''}
     </div>`;
   }).join('');
 
@@ -446,11 +446,11 @@ function renderGrid() {
       const h = dur(s) / 60 * px;
       const dayTotal = minutesOf(s.name, d);
       const conflict = hasConflict(s);
-      const warn = conflict ? '重疊' : dayTotal > DAY_LIMIT ? '8h+' : '';
+      const warn = conflict ? 'Overlap' : dayTotal > DAY_LIMIT ? '8h+' : '';
       const cls = ['shift', h < 44 ? 'short' : '', conflict ? 'conflict' : '', S.focus && S.focus !== s.name ? 'dim' : ''].join(' ');
-      const tip = `${s.name}${s.store ? '（' + s.store + '）' : ''} ${s.start}–${s.end}（${hrs(dur(s))} 小時）` +
-        (conflict ? '\n同一個人的班時間重疊' : '') +
-        (dayTotal > DAY_LIMIT ? `\n這天共 ${hrs(dayTotal)} 小時，超過 8 小時` : '') +
+      const tip = `${s.name}${s.store ? ' (' + s.store + ')' : ''} ${s.start}–${s.end} (${hrs(dur(s))}h)` +
+        (conflict ? '\nOverlaps another shift' : '') +
+        (dayTotal > DAY_LIMIT ? `\n${hrs(dayTotal)}h this day, over 8h` : '') +
         (s.note ? '\n' + s.note : '');
       html += `<div class="${cls}" data-id="${s.id}" title="${esc(tip)}"
         style="--c:${shiftColor(s)};top:${top}px;height:${Math.max(h - 2, 14)}px;left:calc(${lane / lanes * 100}% + 2px);width:calc(${100 / lanes}% - 4px)">
@@ -469,7 +469,7 @@ function renderGrid() {
   }).join('');
 
   $('gridBody').innerHTML = gutter + colsHtml;
-  $('gridFoot').innerHTML = `<div class="foot gfoot"><b>合計</b></div>` + cols.map(d => `<div class="foot" data-date="${d}">${dayFoot(d)}</div>`).join('');
+  $('gridFoot').innerHTML = `<div class="foot gfoot"><b>Total</b></div>` + cols.map(d => `<div class="foot" data-date="${d}">${dayFoot(d)}</div>`).join('');
   $('footScroll').scrollLeft = $('gridScroll').scrollLeft;
   const sc = $('gridScroll');
   if (!S.scrolled && sc.clientHeight) {
@@ -647,7 +647,7 @@ function showPreview(colEl, t, name) {
   D.preview.style.setProperty('--c', colorOf(name));
   D.preview.style.top = (t.start - HOUR_FROM * 60) / 60 * px + 'px';
   D.preview.style.height = (t.end - t.start) / 60 * px - 2 + 'px';
-  D.preview.textContent = `${name} ${toHM(t.start)}–${toHM(t.end)}${isOff(name, t.date) ? '（這天 off）' : ''}`;
+  D.preview.textContent = `${name} ${toHM(t.start)}–${toHM(t.end)}${isOff(name, t.date) ? ' (off)' : ''}`;
   D.preview.classList.toggle('offday', isOff(name, t.date));
   if (D.preview.parentElement !== colEl) colEl.appendChild(D.preview);
   // 預設時間在畫面外時，捲過去讓人看得到
@@ -712,7 +712,7 @@ async function endDrag(commit) {
   const t = d.target;
   const name = d.kind === 'new' ? d.name : d.shift.name;
   if ((d.kind === 'new' || t.date !== (d.shift && d.shift.date)) && isOff(name, t.date)) {
-    if (!(await confirmDialog(`${name} ${U.fdw(t.date)} 是 off（休假）。\n仍要排班嗎？排了會取消這天的休假。`))) return render();
+    if (!(await confirmDialog(`${name} is off on ${U.fdw(t.date)}.\nSchedule anyway? This removes the day off.`))) return render();
     S.offs = S.offs.filter(o => !(o.name === name && o.date === t.date));
   }
   if (d.kind === 'new') {
@@ -766,25 +766,25 @@ function openShiftPop(id) {
   pop.dataset.id = id;
   pop.style.setProperty('--c', shiftColor(s));
   pop.innerHTML = `
-    <h3><span class="dot"></span>${U.fdw(s.date)} 的班</h3>
+    <h3><span class="dot"></span>Shift ${U.fdw(s.date)}</h3>
     <div class="two2">
-      <div><label>員工</label>
+      <div><label>Staff</label>
         <select data-f="name">${S.staff.map(p => `<option${p.name === s.name ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
-      <div><label>店</label>${storeSeg(s.store, 'data-sstore')}</div>
+      <div><label>Store</label>${storeSeg(s.store, 'data-sstore')}</div>
     </div>
-    <label>時間</label>
+    <label>Time</label>
     <div class="two">
       <select data-f="start">${timeOptions(HOUR_FROM * 60, HOUR_TO * 60 - 15, s.start)}</select><span>–</span>
       <select data-f="end">${timeOptions(HOUR_FROM * 60 + 15, HOUR_TO * 60, s.end)}</select>
     </div>
     <div class="sum" id="popSum"></div>
-    <label>備註</label>
-    <input data-f="note" maxlength="40" placeholder="例如：負責開店" value="${esc(s.note)}">
+    <label>Note</label>
+    <input data-f="note" maxlength="40" placeholder="e.g. opening" value="${esc(s.note)}">
     <div class="foot2">
-      <button class="ghost danger" data-a="del">刪除</button>
+      <button class="ghost danger" data-a="del">Delete</button>
       <span class="row">
-        <button class="ghost" data-a="dup" title="在隔天排一個一樣的班">複製到隔天</button>
-        <button class="primary" data-a="close">完成</button>
+        <button class="ghost" data-a="dup" title="Same shift next day">Copy to next day</button>
+        <button class="primary" data-a="close">Done</button>
       </span>
     </div>`;
   updatePopSum(s);
@@ -796,10 +796,10 @@ function updatePopSum(s) {
   if (!el) return;
   const day = minutesOf(s.name, s.date);
   el.className = 'sum' + (day > DAY_LIMIT || hasConflict(s) ? ' warn' : '');
-  el.textContent = `${hrs(dur(s))} 小時` +
-    (day !== dur(s) ? `；${s.name}這天共 ${hrs(day)} 小時` : '') +
-    (day > DAY_LIMIT ? '（超過 8 小時）' : '') +
-    (hasConflict(s) ? '，和同一人的另一個班重疊' : '');
+  el.textContent = `${hrs(dur(s))}h` +
+    (day !== dur(s) ? `; ${s.name} ${hrs(day)}h this day` : '') +
+    (day > DAY_LIMIT ? ' (over 8h)' : '') +
+    (hasConflict(s) ? ', overlaps another shift' : '');
 }
 
 function openStaffPop(name, anchor) {
@@ -810,28 +810,28 @@ function openStaffPop(name, anchor) {
   pop.dataset.name = name;
   pop.style.setProperty('--c', staffColor(p));
   pop.innerHTML = `
-    <h3><button class="colorbtn" data-a="palette" title="更換顏色"><span class="dot"></span></button><span class="pname">${esc(name)}</span></h3>
+    <h3><button class="colorbtn" data-a="palette" title="Color"><span class="dot"></span></button><span class="pname">${esc(name)}</span></h3>
     <div class="palette" hidden>
-      <button data-color="" class="bystore${!p.color ? ' on' : ''}" title="跟著店的顏色">依店</button>
+      <button data-color="" class="bystore${!p.color ? ' on' : ''}" title="Use store color">Store</button>
       ${PALETTE.map(c => `<button data-color="${c}" class="${c === p.color ? 'on' : ''}" style="--c:${c}" aria-label="${c}"></button>`).join('')}
-      <label class="custom" title="自訂顏色"><input type="color" data-f="custom" value="${staffColor(p)}">自訂</label>
+      <label class="custom" title="Custom"><input type="color" data-f="custom" value="${staffColor(p)}">Custom</label>
     </div>
     <div class="sum" id="staffSum"></div>
-    <label>姓名</label>
+    <label>Name</label>
     <input data-f="rename" maxlength="20" value="${esc(name)}">
-    <label>預設店</label>
+    <label>Default store</label>
     ${storeSeg(p.store, 'data-pstore')}
-    <label>預設時數 <span class="hint">拖進行事曆時的班長度</span></label>
-    <div class="pre short"><input data-f="defLen" type="number" min="0.5" max="18" step="0.5" inputmode="decimal" placeholder="例如 7" value="${p.defLen}"><span>小時</span></div>
-    <label>備註 <span class="hint">例如：週三不能上、只能晚班</span></label>
+    <label>Default hours <span class="hint">shift length when dragged</span></label>
+    <div class="pre short"><input data-f="defLen" type="number" min="0.5" max="18" step="0.5" inputmode="decimal" placeholder="e.g. 7" value="${p.defLen}"><span>h</span></div>
+    <label>Note <span class="hint">e.g. no Wed, evenings only</span></label>
     <textarea data-f="note" rows="2" maxlength="80">${esc(p.note)}</textarea>
-    <label>這週休假（off）</label>
+    <label>Days off this week</label>
     <div class="offdays">${weekDays().map(d => `<button data-offday="${d}" class="${isOff(name, d) ? 'on' : ''}" title="${U.fdw(d)}"><b>${U.fd(d, true)}</b><span>${wd(d)}</span></button>`).join('')}</div>
     <div class="foot2">
-      <button class="ghost danger" data-a="delStaff">刪除員工</button>
+      <button class="ghost danger" data-a="delStaff">Delete staff</button>
       <span class="row">
-        <button class="ghost" data-a="focus">${S.focus === name ? '顯示全部' : '只看這個人'}</button>
-        <button class="primary" data-a="close">完成</button>
+        <button class="ghost" data-a="focus">${S.focus === name ? 'Show all' : 'Only this'}</button>
+        <button class="primary" data-a="close">Done</button>
       </span>
     </div>`;
   updateStaffSum(p);
@@ -844,8 +844,8 @@ function updateStaffSum(p) {
   const m = minutesOf(p.name);
   const days = new Set(S.shifts.filter(s => s.name === p.name).map(s => s.date)).size;
   el.className = 'sum' + (m > WEEK_LIMIT ? ' warn' : '');
-  el.textContent = `這週 ${days} 天、${hrs(m)} 小時` +
-    (m > WEEK_LIMIT ? '（超過 40 小時）' : '');
+  el.textContent = `This week ${days} d, ${hrs(m)}h` +
+    (m > WEEK_LIMIT ? ' (over 40h)' : '');
 }
 
 function onPopInput(e) {
@@ -893,7 +893,7 @@ function onPopChange(e) {
     if (f === 'rename') {
       const old = pop.dataset.name, nu = e.target.value.trim();
       if (!nu || nu === old) { e.target.value = old; return; }
-      if (person(nu)) { toast(`已經有「${nu}」了`); e.target.value = old; return; }
+      if (person(nu)) { toast(`${nu} already exists`); e.target.value = old; return; }
       p.name = nu;
       S.shifts.forEach(s => { if (s.name === old) s.name = nu; });
       S.offs.forEach(o => { if (o.name === old) o.name = nu; });
@@ -903,7 +903,7 @@ function onPopChange(e) {
       pop.dataset.name = nu;
       pop.querySelector('.pname').textContent = nu;
       changed();
-      toast('已改名（其他週已排的班仍是原本的名字）');
+      toast('Renamed (other weeks keep the old name)');
     } else if (f === 'defLen') {
       const v = Number(e.target.value);
       p.defLen = e.target.value.trim() === '' || isNaN(v) || v <= 0 ? '' : Math.min(18, Math.round(v * 4) / 4);
@@ -945,13 +945,13 @@ async function onPopClick(e) {
   if (a === 'del') {
     const s = S.shifts.find(x => x.id === pop.dataset.id);
     hidePop();
-    return removeShifts([s], `已刪除 ${s.name} ${U.fd(s.date, true)} 的班`);
+    return removeShifts([s], `Deleted ${s.name} ${U.fd(s.date, true)}`);
   }
   if (a === 'dup') {
     const s = S.shifts.find(x => x.id === pop.dataset.id);
     const next = addDays(s.date, 1);
-    if (!weekDays().includes(next)) return toast('隔天是下一週，請切到下一週再排');
-    if (isOff(s.name, next)) return toast(`${s.name} 隔天是 off`);
+    if (!weekDays().includes(next)) return toast('Next day is in next week');
+    if (isOff(s.name, next)) return toast(`${s.name} is off next day`);
     const n = { ...s, id: 's' + S.seq++, date: next };
     S.shifts.push(n);
     if (effectiveView() === 'day') S.day = weekDays().indexOf(next);
@@ -968,7 +968,7 @@ async function onPopClick(e) {
     const mine = S.shifts.filter(s => s.name === name);
     const myOffs = S.offs.filter(o => o.name === name);
     hidePop();
-    if (mine.length && !(await confirmDialog(`刪除「${name}」？\n這週排給他的 ${mine.length} 個班也會一起刪除。`))) return;
+    if (mine.length && !(await confirmDialog(`Delete ${name}?\nTheir ${mine.length} shifts this week will be deleted too.`))) return;
     const idx = S.staff.findIndex(p => p.name === name);
     const p0 = S.staff[idx];
     S.staff.splice(idx, 1);
@@ -976,7 +976,7 @@ async function onPopClick(e) {
     S.offs = S.offs.filter(o => o.name !== name);
     if (S.focus === name) S.focus = null;
     changed();
-    toast(`已刪除「${name}」`, () => {
+    toast(`Deleted ${name}`, () => {
       S.staff.splice(idx, 0, p0);
       S.shifts.push(...mine);
       S.offs.push(...myOffs);
@@ -991,7 +991,7 @@ async function toggleOff(name, date, btn) {
   } else {
     const mine = S.shifts.filter(s => s.name === name && s.date === date);
     if (mine.length) {
-      if (!(await confirmDialog(`${name} ${U.fdw(date)} 已經排了 ${mine.length} 個班。\n標成 off 會刪除這些班，要繼續嗎？`))) return;
+      if (!(await confirmDialog(`${name} has ${mine.length} shift(s) on ${U.fdw(date)}.\nMarking off deletes them. Continue?`))) return;
       const ids = new Set(mine.map(s => s.id));
       S.shifts = S.shifts.filter(s => !ids.has(s.id));
     }
@@ -1016,7 +1016,7 @@ function saveHidden() { chrome.storage.local.set({ hiddenStaff: [...S.hidden] })
 let toastTimer = null;
 function toast(text, undo) {
   const t = $('toast');
-  t.innerHTML = `<span>${esc(text)}</span>${undo ? '<button>復原</button>' : ''}`;
+  t.innerHTML = `<span>${esc(text)}</span>${undo ? '<button>Undo</button>' : ''}`;
   t.hidden = false;
   if (undo) t.querySelector('button').onclick = () => { t.hidden = true; undo(); };
   clearTimeout(toastTimer);
@@ -1036,7 +1036,7 @@ function confirmDialog(text) {
 // ---------- 選單功能 ----------
 function scheduleText() {
   const days = weekDays();
-  let out = `班表 ${U.fdw(days[0])} – ${U.fdw(days[6])}\n`;
+  let out = `Roster ${U.fdw(days[0])} – ${U.fdw(days[6])}\n`;
   days.forEach(d => {
     const list = S.shifts.filter(s => s.date === d);
     const names = S.staff.map(p => p.name).filter(n => list.some(s => s.name === n) || isOff(n, d));
@@ -1050,7 +1050,7 @@ function scheduleText() {
   });
   const totals = S.staff.map(p => [p, minutesOf(p.name)]).filter(x => x[1]);
   if (totals.length) {
-    out += '\n本週工時：' + totals.map(([p, m]) => {
+    out += '\nHours: ' + totals.map(([p, m]) => {
       return `${p.name} ${hrs(m)}h`;
     }).join('、');
   }
@@ -1065,9 +1065,9 @@ async function menuAction(act) {
   } else if (act === 'copyText') {
     try {
       await navigator.clipboard.writeText(scheduleText());
-      toast('已複製班表文字，可以直接貼到 LINE');
+      toast('Copied');
     } catch (e) {
-      toast('複製失敗，請再試一次');
+      toast('Copy failed, try again');
     }
   } else if (act === 'copyLastWeek') {
     const prev = addDays(S.weekStart, -7);
@@ -1077,28 +1077,28 @@ async function menuAction(act) {
       r = await Api.call({ action: 'schedule.get', weekStart: prev }, S.settings);
       if (!r.ok) throw new Error(r.error);
     } catch (e) {
-      return toast('讀取上週失敗：' + e.message);
+      return toast('Load failed: ' + e.message);
     } finally {
       $('loading').hidden = true;
     }
-    if (!r.shifts.length) return toast('上週沒有排班');
-    if (S.shifts.length && !(await confirmDialog(`這週已經有 ${S.shifts.length} 個班。\n要用上週的 ${r.shifts.length} 個班取代嗎？（休假不會複製）`))) return;
+    if (!r.shifts.length) return toast('No shifts last week');
+    if (S.shifts.length && !(await confirmDialog(`This week has ${S.shifts.length} shift(s).\nReplace with last week's ${r.shifts.length}? (days off not copied)`))) return;
     const before = S.shifts;
     S.shifts = withIds(r.shifts.map(s => ({ ...s, date: addDays(s.date, 7) }))).filter(s => !isOff(s.name, s.date));
     ensureStaff();
     changed();
-    toast(`已套用上週的 ${S.shifts.length} 個班`, () => { S.shifts = before; changed(); });
+    toast(`Copied ${S.shifts.length} shifts`, () => { S.shifts = before; changed(); });
   } else if (act === 'clearWeek') {
-    if (!S.shifts.length) return toast('這週還沒有排班');
-    if (!(await confirmDialog(`清空這週的 ${S.shifts.length} 個班？`))) return;
-    removeShifts(S.shifts.slice(), '已清空這週');
+    if (!S.shifts.length) return toast('No shifts this week');
+    if (!(await confirmDialog(`Clear ${S.shifts.length} shift(s) this week?`))) return;
+    removeShifts(S.shifts.slice(), 'Week cleared');
   } else if (act === 'resetWidth') {
     S.colWs = {}; S.poolW = 176; S.footH = 132;
     applyPoolW(); applyFootH();
     chrome.storage.local.set({ colWs: {}, poolW: 176, footH: 132 });
     render();
   } else if (act === 'reload') {
-    if (S.dirty && !(await confirmDialog('有還沒存進試算表的修改，重新讀取會捨棄這些修改。要繼續嗎？'))) return;
+    if (S.dirty && !(await confirmDialog('Unsaved changes will be lost. Continue?'))) return;
     S.dirty = false;
     clearTimeout(S.saveTimer);
     loadWeek(S.weekStart, { discardLocal: true });
@@ -1158,7 +1158,7 @@ function bindUI() {
     const name = b.dataset.offName, date = b.dataset.offDate;
     S.offs = S.offs.filter(o => !(o.name === name && o.date === date));
     changed();
-    toast(`已取消 ${name} ${U.fd(date, true)} 的休假`, () => { S.offs.push({ name, date }); changed(); });
+    toast(`Removed ${name} off ${U.fd(date, true)}`, () => { S.offs.push({ name, date }); changed(); });
   };
   $('footSplit').ondblclick = () => { S.footH = 132; applyFootH(); chrome.storage.local.set({ footH: 132 }); };
   $('gridScroll').addEventListener('scroll', () => { $('footScroll').scrollLeft = $('gridScroll').scrollLeft; });
@@ -1167,7 +1167,7 @@ function bindUI() {
     e.preventDefault();
     const name = $('newStaff').value.trim();
     if (!name) return;
-    if (person(name)) return toast(`已經有「${name}」了`);
+    if (person(name)) return toast(`${name} already exists`);
     S.staff.push(normStaff({ name, color: '', store: S.storeFilter !== 'all' ? S.storeFilter : '' }, S.staff.length));
     $('newStaff').value = '';
     changed();
@@ -1192,7 +1192,7 @@ function bindUI() {
     if ((e.key === 'Delete' || e.key === 'Backspace') && $('pop').dataset.kind === 'shift' && !$('pop').hidden &&
         !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
       const s = S.shifts.find(x => x.id === $('pop').dataset.id);
-      if (s) { hidePop(); removeShifts([s], `已刪除 ${s.name} ${U.fd(s.date, true)} 的班`); }
+      if (s) { hidePop(); removeShifts([s], `Deleted ${s.name} ${U.fd(s.date, true)}`); }
     }
   });
 

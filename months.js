@@ -11,7 +11,9 @@ const ym = s => s.slice(0, 7);
 const monthStart = k => `${k}-01`;
 const monthDays = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m, 0).getDate(); };
 const shiftMonth = (k, n) => { const [y, m] = k.split('-').map(Number); const d = new Date(y, m - 1 + n, 1, 12); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
-const monthLabel = k => { const [y, m] = k.split('-').map(Number); return `${y} 年 ${m} 月`; };
+const LOW = 1000; // 日曆：一天收入低於這個數字用淺色
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthLabel = k => { const [y, m] = k.split('-').map(Number); return `${MON[m - 1]} ${y}`; };
 const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthShort = k => MON_EN[Number(k.split('-')[1]) - 1];
 const num = v => (v === '' || v == null || isNaN(Number(v)) ? 0 : Number(v));
@@ -64,7 +66,7 @@ async function load(force) {
   try {
     const r = await Api.call({ action: 'revenue.range', from, to, store }, M.settings);
     if (store !== M.store) return; // 讀的時候已經切到別間店
-    if (!r.ok) throw new Error(r.error || '讀取失敗');
+    if (!r.ok) throw new Error(r.error || 'Load failed');
     need.forEach(k => (M.cache[k] = {}));
     Object.entries(r.days || {}).forEach(([d, v]) => { if (M.cache[ym(d)]) M.cache[ym(d)][d] = v; });
     M.error = null;
@@ -119,12 +121,12 @@ function render() {
   const ks = months();
   const a = ks[0], z = ks[ks.length - 1];
   $('mRange').textContent = ks.length === 1 ? monthLabel(a)
-    : a.slice(0, 4) === z.slice(0, 4) ? `${monthLabel(a)} – ${monthLabel(z).replace(/^\d+ 年 /, '')}` : `${monthLabel(a)} – ${monthLabel(z)}`;
+    : a.slice(0, 4) === z.slice(0, 4) ? `${monthLabel(a).split(' ')[0]} – ${monthLabel(z)}` : `${monthLabel(a)} – ${monthLabel(z)}`;
   $('mThis').hidden = ks.includes(ym(todayStr()));
   $('mNext').disabled = M.end >= ym(todayStr());
   $('mMode').querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === M.mode));
   $('monthList').classList.toggle('tbl', M.mode === 'table');
-  $('monthList').innerHTML = (M.error ? `<div class="merr">讀取失敗：${esc(M.error)}</div>` : '') +
+  $('monthList').innerHTML = (M.error ? `<div class="merr">Load failed: ${esc(M.error)}</div>` : '') +
     ks.map(k => monthCard(k)).join('');
 }
 
@@ -133,10 +135,10 @@ function monthCard(k) {
   const t = summary(k);
   const head = `<header>
       <h3 title="${monthLabel(k)}">${monthShort(k)}</h3>
-      <div class="mtot"><span>日均 $${money(t.avg)}</span><b>$${money(t.income)}</b></div>
+      <div class="mtot"><span>Avg $${money(t.avg)}</span><b>$${money(t.income)}</b></div>
     </header>
-    <div class="msub">${[['Eftpos', t.card], ['Cash', t.cash], ['外送', t.panda], ['Wage', t.wage]].map(([n, v]) => `<div><span>${n}</span><b>$${money(v)}</b></div>`).join('')}</div>`;
-  if (loading) return `<article class="month">${head}<div class="mload">讀取中…</div></article>`;
+    <div class="msub">${[['Eftpos', t.card], ['Cash', t.cash], ['Delivery', t.panda], ['Wage', t.wage]].map(([n, v]) => `<div><span>${n}</span><b>$${money(v)}</b></div>`).join('')}</div>`;
+  if (loading) return `<article class="month">${head}<div class="mload">Loading…</div></article>`;
   return `<article class="month">${head}${M.mode === 'cal' ? calendar(k) : table(k)}</article>`;
 }
 
@@ -146,7 +148,6 @@ function calendar(k) {
   const startDay = U.prefs.startDay;
   const lead = (U.pd(first).getDay() - startDay + 7) % 7;
   const max = Math.max(1, ...Object.values(data).map(income));
-  const avg = summary(k).avg || 1;
   let html = '<div class="cal">';
   for (let i = 0; i < 7; i++) html += `<div class="cw">${U.WD[(startDay + i) % 7]}</div>`;
   for (let i = 0; i < lead; i++) html += '<div></div>';
@@ -155,10 +156,10 @@ function calendar(k) {
     const r = data[day];
     const inc = r ? income(r) : 0;
     const future = day > today;
-    // 低於這個月日均的用淺色，高於日均的用深色（越高越深）
-    const level = !inc ? 0 : inc < avg ? 0.08 + 0.1 * inc / avg : 0.42 + 0.3 * (max > avg ? (inc - avg) / (max - avg) : 1);
+    // 低於 LOW（1000）的用淺色，其他用深色（越高越深）
+    const level = !inc ? 0 : inc < LOW ? 0.08 + 0.1 * inc / LOW : 0.42 + 0.3 * (max > LOW ? (inc - LOW) / (max - LOW) : 1);
     const cls = ['cd', future ? 'future' : '', !r && !future ? 'empty' : '', day === today ? 'today' : '', day === M.selected ? 'sel' : ''].join(' ');
-    const tip = `${U.fdw(day)}` + (r ? `\n收入 $${money(inc)}（Eftpos ${money(num(r.card))} / Cash ${money(num(r.cash))} / 外送 ${money(num(r.panda))}）\nWage $${money(num(r.wage))}` : future ? '' : '\n還沒有資料');
+    const tip = `${U.fdw(day)}` + (r ? `\nRevenue $${money(inc)} (Eftpos ${money(num(r.card))} / Cash ${money(num(r.cash))} / Delivery ${money(num(r.panda))})\nWage $${money(num(r.wage))}` : future ? '' : '\nNo data');
     html += `<button class="${cls}" data-day="${day}" title="${esc(tip)}" style="--lv:${level}">
       <span class="dn">${d}</span>${r ? `<span class="dv">${compact(inc)}</span>` : ''}</button>`;
   }
@@ -180,9 +181,9 @@ function table(k) {
   }
   const t = summary(k);
   return `<div class="tblwrap"><table class="mtable">
-    <thead><tr><th>日期</th><th>收入</th><th>Eftpos</th><th>Cash</th><th>外送</th><th>Wage</th></tr></thead>
-    <tbody>${rows || '<tr><td colspan="6" class="none">這個月還沒開始</td></tr>'}</tbody>
-    <tfoot><tr><td>合計</td><td class="inc">${money(t.income)}</td><td>${money(t.card)}</td><td>${money(t.cash)}</td><td>${money(t.panda)}</td><td>${money(t.wage)}</td></tr></tfoot>
+    <thead><tr><th>Date</th><th>Revenue</th><th>Eftpos</th><th>Cash</th><th>Delivery</th><th>Wage</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="6" class="none">Not started</td></tr>'}</tbody>
+    <tfoot><tr><td>Total</td><td class="inc">${money(t.income)}</td><td>${money(t.card)}</td><td>${money(t.cash)}</td><td>${money(t.panda)}</td><td>${money(t.wage)}</td></tr></tfoot>
   </table></div>`;
 }
 

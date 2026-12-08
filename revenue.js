@@ -19,7 +19,7 @@ function renderStores() {
   if (!stores().includes(store)) store = stores()[0];
   $('revStore').innerHTML = stores().map(c => `<button type="button" data-store="${esc(c)}" class="${c === store ? 'on' : ''}">${esc(c)}</button>`).join('');
   $('rev').dataset.store = store;
-  $('expStore').innerHTML = `<option value="">共用</option>` + stores().map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  $('expStore').innerHTML = `<option value="">Shared</option>` + stores().map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('expStore').value = store;
   Months.setStore(store);
 }
@@ -107,7 +107,7 @@ function refresh() {
 function renderDate() {
   const d = $('date').value, t = todayStr();
   $('revDateText').textContent = U.fdw(d);
-  $('revDateTag').textContent = d === t ? '今天' : d === addDays(t, -1) ? '昨天' : '';
+  $('revDateTag').textContent = d === t ? 'Today' : d === addDays(t, -1) ? 'Yesterday' : '';
   $('revDateTag').hidden = !$('revDateTag').textContent;
   $('revNext').disabled = d >= t;
   $('revToday').hidden = d === t;
@@ -163,22 +163,22 @@ async function setDate(d) {
 
 // 有資料時顯示「填寫日期・填寫人」，沒資料時顯示這次會記成誰
 function renderWho() {
-  $('revWho').textContent = filled ? `填寫日期 ${filled.at}・填寫人 ${filled.by || '—'}` : `填寫人：${settings ? settings.name : ''}`;
+  $('revWho').textContent = filled ? `${filled.at} · ${filled.by || '—'}` : `By ${settings ? settings.name : ''}`;
 }
 
 function setDayState(state, err) {
   const el = $('revDayState');
   el.className = 'daystate ' + state;
-  el.textContent = state === 'loading' ? '讀取這天的資料…' : state === 'unknown' ? '讀不到這天的資料' + (err ? '：' + err : '') : '';
+  el.textContent = state === 'loading' ? 'Loading…' : state === 'unknown' ? 'Could not load this day' + (err ? ': ' + err : '') : '';
   const rb = $('revSubmit');
-  rb.textContent = existRev ? '更新營業額' : '送出營業額';
+  rb.textContent = existRev ? 'Update' : 'Submit';
   rb.classList.toggle('update', existRev);
 }
 
 // 員工下拉：排班頁設定的員工
 function renderStaffOpts() {
   const cur = $('payStaff').value;
-  $('payStaff').innerHTML = `<option value="">選員工</option>` + staff.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('payStaff').innerHTML = `<option value="">Select staff</option>` + staff.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   if (cur && staff.includes(cur)) $('payStaff').value = cur;
 }
 
@@ -208,18 +208,18 @@ const show = v => (v === '' || v == null ? '-' : money(v));
 
 async function submitRev(force) {
   const a = readVals(REV), vals = REV.map(k => a[k]);
-  if (!vals.every(okNum)) return showMsg('revMsg', 'err', '金額請填 0 以上的數字（最多兩位小數）');
-  if (vals.every(n => n === 0)) return showMsg('revMsg', 'err', '請至少填一個金額');
+  if (!vals.every(okNum)) return showMsg('revMsg', 'err', 'Enter amounts ≥ 0 (max 2 decimals)');
+  if (vals.every(n => n === 0)) return showMsg('revMsg', 'err', 'Enter at least one amount');
   const d = $('date').value;
-  if (!d) return showMsg('revMsg', 'err', '請選擇營業日期');
+  if (!d) return showMsg('revMsg', 'err', 'Pick a date');
   const btn = $('revSubmit');
-  btn.disabled = true; btn.textContent = '送出中…';
+  btn.disabled = true; btn.textContent = 'Saving…';
   $('revMsg').hidden = true;
   try {
     const r = await Api.call({ action: 'add', part: 'rev', store, date: d, ...a, note: $('note').value.trim(), force: force || existRev }, settings);
     if (r.ok) {
-      let html = `已${existRev ? '更新' : '寫入'} ${esc(store)} ${esc(U.fdw(d))} 的營業額，收入合計 ${money(r.income)}`;
-      if (r.created) html += `<br>已自動新增「${esc(r.month)}」月份表`;
+      let html = `${existRev ? 'Updated' : 'Saved'} ${esc(store)} ${esc(U.fdw(d))}, total ${money(r.income)}`;
+      if (r.created) html += `<br>Created month block ${esc(r.month)}`;
       showMsg('revMsg', 'ok', html);
       existRev = true;
       filled = { at: nowStamp(), by: settings.name };
@@ -227,12 +227,12 @@ async function submitRev(force) {
       Months.reload(d);
     } else if (r.duplicate) {
       const e = r.existing || {};
-      showMsg('revMsg', 'warn', `${esc(store)} ${esc(U.fdw(d))} 已經有營業額：Eftpos ${show(e.eftpos)}、Cash ${show(e.cash)}、外送 ${show(e.delivery)}。要用這次的數字覆蓋嗎？` +
-        `<div class="btns"><button type="button" class="primary" id="revYes">覆蓋</button><button type="button" class="ghost" id="revNo">取消</button></div>`);
+      showMsg('revMsg', 'warn', `${esc(store)} ${esc(U.fdw(d))} already has Eftpos ${show(e.eftpos)}, Cash ${show(e.cash)}, Delivery ${show(e.delivery)}. Overwrite?` +
+        `<div class="btns"><button type="button" class="primary" id="revYes">Overwrite</button><button type="button" class="ghost" id="revNo">Cancel</button></div>`);
       $('revYes').onclick = () => submitRev(true);
       $('revNo').onclick = () => ($('revMsg').hidden = true);
     } else {
-      showMsg('revMsg', 'err', esc(r.error || '送出失敗'));
+      showMsg('revMsg', 'err', esc(r.error || 'Submit failed'));
     }
   } catch (e) {
     showMsg('revMsg', 'err', esc(e.message));
@@ -249,11 +249,12 @@ function nowStamp() {
 
 // ---------- 當日材料支出 ----------
 const NEW_CAT = '__new__';
+const PAY_EN = { '現金': 'Cash', '刷卡': 'Card', '轉帳': 'EFT' }; // 試算表存中文，畫面顯示英文
 let cats = ['材料', '設備'], lastCat = '';
 
 function renderCats() {
   const cur = cats.includes(lastCat) ? lastCat : cats[0];
-  $('expCat').innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + `<option value="${NEW_CAT}">＋ 新增分類…</option>`;
+  $('expCat').innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + `<option value="${NEW_CAT}">＋ New…</option>`;
   $('expCat').value = cur;
 }
 
@@ -262,26 +263,26 @@ async function addCat() {
   if (!name) { $('expCatName').focus(); return; }
   try {
     const r = await Api.call({ action: 'expense.addCat', cat: name }, settings);
-    if (!r.ok) throw new Error(r.error || '新增分類失敗');
+    if (!r.ok) throw new Error(r.error || 'Failed');
     cats = r.cats; lastCat = name;
     chrome.storage.local.set({ expCat: lastCat });
     $('expNewCat').hidden = true;
     renderCats();
-    expMsg('ok', `已新增分類「${name}」`);
+    expMsg('ok', `Added category ${name}`);
   } catch (e) {
     expMsg('err', e.message);
   }
 }
 
-const fmtAmt = n => '$' + Number(n || 0).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+const fmtAmt = n => '$' + Number(n || 0).toLocaleString('en-AU', { maximumFractionDigits: 2 });
 
 function renderExpenses(r) {
   const items = (r && r.items) || [];
   $('expTotal').textContent = fmtAmt(r ? r.total : 0);
   $('expList').innerHTML = items.length
-    ? items.map(x => `<li><span class="n"><i class="st" data-st="${esc(x.store || '')}">${esc(x.store || '共用')}</i>${x.cat ? `<i class="cat">${esc(x.cat)}</i>` : ''}${esc(x.item)}</span><span class="p">${esc(x.pay)}</span>` +
-        `<span class="a">${fmtAmt(x.amount)}</span><button type="button" class="del" data-id="${esc(x.id)}" title="刪除這筆" aria-label="刪除 ${esc(x.item)}">×</button></li>`).join('')
-    : `<li class="empty">${r ? '這天還沒有支出' : '讀取中…'}</li>`;
+    ? items.map(x => `<li><span class="n"><i class="st" data-st="${esc(x.store || '')}">${esc(x.store || 'Shared')}</i>${x.cat ? `<i class="cat">${esc(x.cat)}</i>` : ''}${esc(x.item)}</span><span class="p">${esc(PAY_EN[x.pay] || x.pay)}</span>` +
+        `<span class="a">${fmtAmt(x.amount)}</span><button type="button" class="del" data-id="${esc(x.id)}" title="Delete" aria-label="Delete ${esc(x.item)}">×</button></li>`).join('')
+    : `<li class="empty">${r ? 'No expense' : 'Loading…'}</li>`;
 }
 
 function expMsg(type, text) {
@@ -297,34 +298,34 @@ async function loadExpenses(d) {
   try {
     const r = await Api.call({ action: 'expense.list', date: d }, settings);
     if (seq !== expSeq) return;
-    if (!r.ok) throw new Error(r.error || '讀取失敗');
+    if (!r.ok) throw new Error(r.error || 'Load failed');
     if (r.cats && r.cats.length && $('expNewCat').hidden) { cats = r.cats; renderCats(); }
     renderExpenses(r);
   } catch (e) {
     if (seq !== expSeq) return;
-    $('expList').innerHTML = '<li class="empty">讀不到支出資料</li>';
+    $('expList').innerHTML = '<li class="empty">Could not load</li>';
     expMsg('err', e.message);
   }
 }
 
 async function addExpense() {
   const item = $('expItem').value.trim(), amount = Number($('expAmt').value);
-  if (!item) { expMsg('err', '請填寫項目'); $('expItem').focus(); return; }
-  if (!(amount > 0)) { expMsg('err', '請填寫金額'); $('expAmt').focus(); return; }
+  if (!item) { expMsg('err', 'Enter an item'); $('expItem').focus(); return; }
+  if (!(amount > 0)) { expMsg('err', 'Enter an amount'); $('expAmt').focus(); return; }
   const cat = $('expCat').value === NEW_CAT ? '' : $('expCat').value;
   const d = $('date').value, btn = $('expAdd');
-  btn.disabled = true; btn.textContent = '存檔中…';
+  btn.disabled = true; btn.textContent = 'Saving…';
   try {
     const r = await Api.call({ action: 'expense.add', date: d, item, amount, pay: $('expPay').value, cat, store: $('expStore').value }, settings);
-    if (!r.ok) throw new Error(r.error || '新增失敗');
+    if (!r.ok) throw new Error(r.error || 'Add failed');
     if (d === $('date').value) renderExpenses(r);
     $('expItem').value = ''; $('expAmt').value = '';
-    expMsg('ok', `已新增：${item} ${fmtAmt(amount)}`);
+    expMsg('ok', `Added ${item} ${fmtAmt(amount)}`);
     $('expItem').focus();
   } catch (e) {
     expMsg('err', e.message);
   } finally {
-    btn.disabled = false; btn.textContent = '新增';
+    btn.disabled = false; btn.textContent = 'Add';
   }
 }
 
@@ -332,15 +333,15 @@ async function addExpense() {
 async function delExpense(id, btn) {
   if (!btn.classList.contains('confirm')) {
     $('expList').querySelectorAll('.del.confirm').forEach(b => { b.classList.remove('confirm'); b.textContent = '×'; });
-    btn.classList.add('confirm'); btn.textContent = '確定刪除？';
+    btn.classList.add('confirm'); btn.textContent = 'Delete?';
     return;
   }
   btn.disabled = true;
   try {
     const r = await Api.call({ action: 'expense.delete', id }, settings);
-    if (!r.ok) throw new Error(r.error || '刪除失敗');
+    if (!r.ok) throw new Error(r.error || 'Delete failed');
     loadExpenses($('date').value);
-    expMsg('ok', '已刪除');
+    expMsg('ok', 'Deleted');
   } catch (e) {
     btn.disabled = false;
     expMsg('err', e.message);
@@ -356,13 +357,13 @@ function renderPay(r) {
   const groups = U.groupPay(payItems);
   payGroups = new Map(groups.map(g => [g.staff, g]));
   // 四種方式各一欄，數字對齊；上面一列是欄名
-  const num = v => (v ? Number(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 }) : '');
+  const num = v => (v ? Number(v).toLocaleString('en-AU', { maximumFractionDigits: 2 }) : '');
   $('payList').innerHTML = groups.length
-    ? `<li class="phead"><span>員工</span>${U.PAY_METHODS.map(m => `<span>${m}</span>`).join('')}<span>合計</span><span></span></li>` +
-      groups.map(g => `<li data-staff="${esc(g.staff)}" title="${esc(g.notes.join('・') || '點一下修改')}"><span class="nm">${esc(g.staff)}</span>` +
+    ? `<li class="phead"><span>Staff</span>${U.PAY_METHODS.map(m => `<span>${m}</span>`).join('')}<span>Total</span><span></span></li>` +
+      groups.map(g => `<li data-staff="${esc(g.staff)}" title="${esc(g.notes.join(' · ') || 'Tap to edit')}"><span class="nm">${esc(g.staff)}</span>` +
         U.PAY_METHODS.map(m => `<span class="v">${num(g.by[m])}</span>`).join('') +
-        `<span class="a">${fmtAmt(g.total)}</span><button type="button" class="del" data-id="${esc(g.ids.join(','))}" title="刪除 ${esc(g.staff)} 這天的薪資" aria-label="刪除 ${esc(g.staff)}">×</button></li>`).join('')
-    : `<li class="empty">${r ? '這天還沒有記薪資' : '讀取中…'}</li>`;
+        `<span class="a">${fmtAmt(g.total)}</span><button type="button" class="del" data-id="${esc(g.ids.join(','))}" title="Delete" aria-label="Delete ${esc(g.staff)}">×</button></li>`).join('')
+    : `<li class="empty">${r ? 'No wage' : 'Loading…'}</li>`;
   const parts = U.PAY_METHODS.filter(m => t[m]).map(m => `${m} <b>${fmtAmt(t[m])}</b>`);
   $('paySum').innerHTML = parts.join('<i>/</i>');
   $('paySum').hidden = parts.length < 2;
@@ -373,11 +374,11 @@ function renderPay(r) {
 function pickStaff(keepTyped) {
   const g = payGroups.get($('payStaff').value);
   const btn = $('payAdd');
-  btn.textContent = g ? '更新' : '新增';
+  btn.textContent = g ? 'Update' : 'Add';
   btn.classList.toggle('update', !!g);
   if (keepTyped && !g) return;
   PAY_IN.forEach(([id, m]) => ($(id).value = g && g.by[m] ? g.by[m] : ''));
-  $('payNote').value = g ? g.notes.join('・') : '';
+  $('payNote').value = g ? g.notes.join(' · ') : '';
 }
 
 function payMsg(type, text) {
@@ -396,37 +397,37 @@ async function loadPay(d) {
   try {
     const r = await Api.call({ action: 'pay.list', date: d, store }, settings);
     if (seq !== paySeq) return;
-    if (!r.ok) throw new Error(r.error || '讀取失敗');
+    if (!r.ok) throw new Error(r.error || 'Load failed');
     renderPay(r);
   } catch (e) {
     if (seq !== paySeq) return;
-    $('payList').innerHTML = '<li class="empty">讀不到薪資資料</li>';
+    $('payList').innerHTML = '<li class="empty">Could not load</li>';
     payMsg('err', e.message);
   }
 }
 
 async function addPay() {
   const who = $('payStaff').value;
-  if (!who) { payMsg('err', '請選員工'); $('payStaff').focus(); return; }
+  if (!who) { payMsg('err', 'Select staff'); $('payStaff').focus(); return; }
   const amounts = {}, done = [];
   for (const [id, m] of PAY_IN) {
     const v = $(id).value.trim(), n = v === '' ? 0 : Number(v);
-    if (!okNum(n)) { payMsg('err', '金額請填 0 以上的數字（最多兩位小數）'); $(id).focus(); return; }
+    if (!okNum(n)) { payMsg('err', 'Enter amounts ≥ 0 (max 2 decimals)'); $(id).focus(); return; }
     amounts[m] = n;
     if (n) done.push(`${m} ${fmtAmt(n)}`);
   }
   const old = payGroups.get(who);
-  if (!done.length && !old) { payMsg('err', '請至少填一個金額'); $('payCash').focus(); return; }
+  if (!done.length && !old) { payMsg('err', 'Enter at least one amount'); $('payCash').focus(); return; }
   const d = $('date').value, st = store, btn = $('payAdd');
-  btn.disabled = true; btn.textContent = '存檔中…';
+  btn.disabled = true; btn.textContent = 'Saving…';
   try {
     const r = await Api.call({ action: 'pay.add', date: d, store: st, staff: who, amounts, note: $('payNote').value.trim(), replace: !!old }, settings);
-    if (!r.ok) throw new Error(r.error || '存檔失敗');
+    if (!r.ok) throw new Error(r.error || 'Save failed');
     $('payStaff').value = '';
     if (d === $('date').value && st === store) renderPay(r);
     PAY_IN.forEach(([id]) => ($(id).value = ''));
     $('payNote').value = '';
-    payMsg('ok', old ? (done.length ? `已更新：${who} ${done.join(' / ')}` : `已刪除 ${who} 這天的薪資`) : `已新增：${who} ${done.join(' / ')}`);
+    payMsg('ok', old ? (done.length ? `Updated ${who}: ${done.join(' / ')}` : `Deleted ${who}`) : `Added ${who}: ${done.join(' / ')}`);
     if (amounts.Cash || (old && old.by.Cash)) Months.reload(d);
     $('payStaff').focus();
   } catch (e) {
@@ -441,15 +442,15 @@ async function addPay() {
 async function delPay(id, btn) {
   if (!btn.classList.contains('confirm')) {
     $('payList').querySelectorAll('.del.confirm').forEach(b => { b.classList.remove('confirm'); b.textContent = '×'; });
-    btn.classList.add('confirm'); btn.textContent = '確定刪除？';
+    btn.classList.add('confirm'); btn.textContent = 'Delete?';
     return;
   }
   btn.disabled = true;
   try {
     const r = await Api.call({ action: 'pay.delete', ids: id.split(',') }, settings);
-    if (!r.ok) throw new Error(r.error || '刪除失敗');
+    if (!r.ok) throw new Error(r.error || 'Delete failed');
     renderPay(r);
-    payMsg('ok', '已刪除');
+    payMsg('ok', 'Deleted');
     Months.reload($('date').value);
   } catch (e) {
     btn.disabled = false;

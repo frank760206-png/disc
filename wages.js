@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const { pad, todayStr, esc } = U;
 const P = { settings: null, month: null, mode: 'date', store: '', data: null, seq: 0, bound: false };
 
-const fmtAmt = n => '$' + Number(n || 0).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+const fmtAmt = n => '$' + Number(n || 0).toLocaleString('en-AU', { maximumFractionDigits: 2 });
 const thisMonth = () => todayStr().slice(0, 7);
 const lastDay = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m, 0).getDate(); };
 const shiftMonth = (k, n) => { const [y, m] = k.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
@@ -47,7 +47,7 @@ async function shown(settings) {
 async function go(k) {
   P.month = k;
   const [y, m] = k.split('-');
-  $('wgRange').textContent = `${y} 年 ${Number(m)} 月`;
+  $('wgRange').textContent = `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m) - 1]} ${y}`;
   $('wgThis').hidden = k === thisMonth();
   $('wgNext').disabled = k >= thisMonth();
   P.data = null;
@@ -57,7 +57,7 @@ async function go(k) {
   try {
     const r = await Api.call({ action: 'pay.range', from: `${k}-01`, to: `${k}-${pad(lastDay(k))}` }, P.settings);
     if (seq !== P.seq) return;
-    if (!r.ok) throw new Error(r.error || '讀取失敗');
+    if (!r.ok) throw new Error(r.error || 'Load failed');
     P.data = r.items || [];
     render();
   } catch (e) {
@@ -81,25 +81,25 @@ const noteOf = g => (g.notes.length ? `<small class="note">${esc(g.notes.join('�
 
 function render() {
   if (!stores().includes(P.store)) P.store = '';
-  $('wgStore').innerHTML = [['', '全部'], ...stores().map(c => [c, c])].map(([v, t]) =>
+  $('wgStore').innerHTML = [['', 'All'], ...stores().map(c => [c, c])].map(([v, t]) =>
     `<button type="button" data-store="${esc(v)}" class="${v === P.store ? 'on' : ''}">${esc(t)}</button>`).join('');
   $('wgMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === P.mode));
   if (!P.data) {
     $('wgTotal').textContent = '…';
     $('wgCount').textContent = '';
     $('wgPay').innerHTML = '';
-    $('wgList').innerHTML = '<p class="hint">讀取中…</p>';
+    $('wgList').innerHTML = '<p class="hint">Loading…</p>';
     return;
   }
   const items = P.store ? P.data.filter(x => x.store === P.store) : P.data;
   const total = items.reduce((a, x) => a + x.amount, 0);
   $('wgTotal').textContent = fmtAmt(total);
   const people = new Set(items.map(x => x.staff)).size;
-  $('wgCount').textContent = people ? `${people} 人` : '';
+  $('wgCount').textContent = people ? `${people} staff` : '';
   const by = U.PAY_METHODS.map(m => [m, items.filter(x => x.method === m).reduce((a, x) => a + x.amount, 0)]).filter(([, v]) => v);
   $('wgPay').innerHTML = by.map(([m, v]) => `<span class="chip"><i>${m}</i>${fmtAmt(v)}</span>`).join('');
   if (!items.length) {
-    $('wgList').innerHTML = '<p class="empty">這個月還沒有薪資紀錄。<br>在「營業額」頁的「薪資」新增。</p>';
+    $('wgList').innerHTML = '<p class="empty">No wage this month.<br>Add it on the Revenue tab.</p>';
     return;
   }
   $('wgList').innerHTML = P.mode === 'staff' ? renderByStaff(items, total) : renderByDate(items);
@@ -108,7 +108,7 @@ function render() {
 // 四種方式都列出來，空的顯示「—」，才看得出哪裡沒填
 const usedMethods = () => U.PAY_METHODS;
 // 各方式的金額不加 $（欄名已經寫了），合計才加
-const cell = v => (v ? Number(v).toLocaleString('zh-TW', { maximumFractionDigits: 2 }) : '<span class="mut">–</span>');
+const cell = v => (v ? Number(v).toLocaleString('en-AU', { maximumFractionDigits: 2 }) : '<span class="mut">–</span>');
 
 // 依日期：新的日子在上面，同一天同一間店同一個人合成一列；日期格合併，下面寫當天小計
 function renderByDate(items) {
@@ -122,9 +122,9 @@ function renderByDate(items) {
       (i === 0 ? dateCell(d, groups.length, sum) : '') +
       `<td>${storeTag(g.store)}</td><td class="nm">${esc(g.staff)}${noteOf(g)}</td>` + ms.map(m => `<td class="num">${cell(g.by[m])}</td>`).join('') +
       `<td class="num b">${fmtAmt(g.total)}</td>` +
-      `<td class="x"><button type="button" class="del" data-id="${esc(g.ids.join(','))}" title="刪除" aria-label="刪除 ${esc(g.staff)}">×</button></td></tr>`).join('');
+      `<td class="x"><button type="button" class="del" data-id="${esc(g.ids.join(','))}" title="Delete" aria-label="Delete ${esc(g.staff)}">×</button></td></tr>`).join('');
   }).join('');
-  return `<div class="tscroll"><table class="dtable"><thead><tr><th>日期</th><th>店</th><th>員工</th>${ms.map(m => `<th class="num">${m}</th>`).join('')}<th class="num">合計</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="tscroll"><table class="dtable"><thead><tr><th>Date</th><th>Store</th><th>Staff</th>${ms.map(m => `<th class="num">${m}</th>`).join('')}<th class="num">Total</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 // 依員工：這個月每個人領了多少，領最多的在上面
@@ -132,27 +132,27 @@ function renderByStaff(items, total) {
   const ms = usedMethods(items);
   const groups = U.groupPay(items).sort((a, b) => b.total - a.total);
   const sum = m => items.filter(x => x.method === m).reduce((a, x) => a + x.amount, 0);
-  return `<div class="tscroll"><table class="dtable"><thead><tr><th>員工</th><th class="num">天數</th>${ms.map(m => `<th class="num">${m}</th>`).join('')}<th class="num">合計</th><th class="num">占比</th></tr></thead><tbody>` +
+  return `<div class="tscroll"><table class="dtable"><thead><tr><th>Staff</th><th class="num">Days</th>${ms.map(m => `<th class="num">${m}</th>`).join('')}<th class="num">Total</th><th class="num">%</th></tr></thead><tbody>` +
     groups.map(g => `<tr><td class="nm">${esc(g.staff)}</td><td class="num mut">${g.dates.size}</td>` + ms.map(m => `<td class="num">${cell(g.by[m])}</td>`).join('') +
       `<td class="num b">${fmtAmt(g.total)}</td><td class="num mut">${Math.round(g.total / total * 100)}%</td></tr>`).join('') +
-    `</tbody><tfoot><tr><td>合計</td><td></td>${ms.map(m => `<td class="num">${fmtAmt(sum(m))}</td>`).join('')}<td class="num">${fmtAmt(total)}</td><td class="num">100%</td></tr></tfoot></table></div>`;
+    `</tbody><tfoot><tr><td>Total</td><td></td>${ms.map(m => `<td class="num">${fmtAmt(sum(m))}</td>`).join('')}<td class="num">${fmtAmt(total)}</td><td class="num">100%</td></tr></tfoot></table></div>`;
 }
 
 // 刪除要按兩次
 async function del(id, btn) {
   if (!btn.classList.contains('confirm')) {
     $('wgList').querySelectorAll('.del.confirm').forEach(b => { b.classList.remove('confirm'); b.textContent = '×'; });
-    btn.classList.add('confirm'); btn.textContent = '確定刪除？';
+    btn.classList.add('confirm'); btn.textContent = 'Delete?';
     return;
   }
   btn.disabled = true;
   const ids = id.split(',');
   try {
     const r = await Api.call({ action: 'pay.delete', ids }, P.settings);
-    if (!r.ok) throw new Error(r.error || '刪除失敗');
+    if (!r.ok) throw new Error(r.error || 'Delete failed');
     P.data = P.data.filter(x => !ids.includes(x.id));
     render();
-    msg('ok', '已刪除');
+    msg('ok', 'Deleted');
   } catch (e) {
     btn.disabled = false;
     msg('err', e.message);

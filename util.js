@@ -1,6 +1,6 @@
 // ============ 共用：日期、格式、偏好設定 ============
 const U = (() => {
-  const WD = ['日', '一', '二', '三', '四', '五', '六'];
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const pad = n => String(n).padStart(2, '0');
   const ds = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
@@ -10,19 +10,17 @@ const U = (() => {
   const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
   const toHM = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
   const hrs = m => String(Math.round(m / 60 * 100) / 100);
-  const money = n => Number(n || 0).toLocaleString('zh-TW');
+  const money = n => Number(n || 0).toLocaleString('en-AU');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const DEFAULTS = { dateFmt: 'md', startDay: 1, stores: ['MC', 'QV'], storeShort: { MC: 'M', QV: 'Q' } };
+  const DEFAULTS = { dateFmt: 'md', startDay: 1, theme: 'auto', stores: ['MC', 'QV'], storeShort: { MC: 'M', QV: 'Q' } };
   const prefs = { ...DEFAULTS };
   const FORMATS = [
-    ['dm', '28/10（澳洲）'],
-    ['dmy', '28/10/2026（澳洲）'],
+    ['dm', '28/10'],
+    ['dmy', '28/10/2026'],
     ['md', '10/28'],
     ['ymd', '2026/10/28'],
-    ['iso', '2026-10-28'],
-    ['zh', '10月28日'],
-    ['roc', '民國 115/10/28']
+    ['iso', '2026-10-28']
   ];
 
   async function loadPrefs() {
@@ -30,29 +28,34 @@ const U = (() => {
     Object.assign(prefs, DEFAULTS, s.prefs || {});
     if (!Array.isArray(prefs.stores) || !prefs.stores.length) prefs.stores = DEFAULTS.stores.slice();
     if (!prefs.storeShort || typeof prefs.storeShort !== 'object') prefs.storeShort = { ...DEFAULTS.storeShort };
+    applyTheme();
     return prefs;
   }
   async function savePrefs(p) {
     Object.assign(prefs, p);
+    applyTheme();
     await chrome.storage.sync.set({ prefs: { ...prefs } });
+  }
+  // 淺色／深色：auto 跟著系統
+  function applyTheme() {
+    const t = prefs.theme === 'light' || prefs.theme === 'dark' ? prefs.theme : '';
+    if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
   }
 
   // 依偏好格式化日期；short 只顯示月日（窄的地方用）
   function fd(s, short) {
     const d = pd(s), y = d.getFullYear(), m = d.getMonth() + 1, dd = d.getDate();
     const dmFirst = prefs.dateFmt === 'dm' || prefs.dateFmt === 'dmy';
-    if (short) return prefs.dateFmt === 'zh' ? `${m}月${dd}日` : dmFirst ? `${dd}/${m}` : `${m}/${dd}`;
+    if (short) return dmFirst ? `${dd}/${m}` : `${m}/${dd}`;
     switch (prefs.dateFmt) {
       case 'dm': return `${dd}/${m}`;
       case 'dmy': return `${dd}/${m}/${y}`;
       case 'ymd': return `${y}/${pad(m)}/${pad(dd)}`;
       case 'iso': return `${y}-${pad(m)}-${pad(dd)}`;
-      case 'zh': return `${m}月${dd}日`;
-      case 'roc': return `${y - 1911}/${pad(m)}/${pad(dd)}`;
       default: return `${m}/${dd}`;
     }
   }
-  const fdw = (s, short) => `${fd(s, short)}（${wd(s)}）`;
+  const fdw = (s, short) => `${fd(s, short)} ${wd(s)}`;
   const weekStartOf = s => addDays(s, -((pd(s).getDay() - prefs.startDay + 7) % 7));
 
   // 打開日期選擇器（隱藏的 <input type=date>）
@@ -77,7 +80,7 @@ const U = (() => {
 
   // 薪資：同一個人合成一組（營業額頁的當天列表、薪資頁共用）
   const PAY_METHODS = ['Cash', 'EFT', 'Super', 'Annual'];
-  const amt = n => '$' + Number(n || 0).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+  const amt = n => '$' + Number(n || 0).toLocaleString('en-AU', { maximumFractionDigits: 2 });
   const groupPay = (items, keyOf = x => x.staff) => {
     const map = new Map();
     items.forEach(x => {

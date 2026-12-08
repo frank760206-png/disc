@@ -2,7 +2,7 @@
 const App = (() => {
   const $ = id => document.getElementById(id);
   const TABS = ['home', 'rev', 'spend', 'wages', 'sched', 'rent', 'loan'];
-  const TAB_NAMES = { home: '首頁', rev: '營業額', spend: '支出', wages: '薪資', sched: '排班', rent: '租屋', loan: '房貸' };
+  const TAB_NAMES = { home: 'Home', rev: 'Revenue', spend: 'Expense', wages: 'Wage', sched: 'Roster', rent: 'Rent', loan: 'Loan' };
   let settings = null, tab = 'home';
   let hiddenTabs = [], isAdmin = false; // 後台設定：哪些分頁隱藏（全部裝置共用）
   const visibleTabs = () => TABS.filter(k => !hiddenTabs.includes(k));
@@ -56,12 +56,12 @@ const App = (() => {
 
   function renderTabChecks() {
     $('setTabs').innerHTML = TABS.map(k => `<label class="chk"><input type="checkbox" data-tab="${k}"${hiddenTabs.includes(k) ? ' checked' : ''}${isAdmin ? '' : ' disabled'}>${TAB_NAMES[k]}</label>`).join('');
-    $('setTabsHint').textContent = isAdmin ? '勾選的分頁會隱藏，所有手機和電腦一起套用。' : '只有管理者可以設定要隱藏哪些分頁。';
+    $('setTabsHint').textContent = isAdmin ? 'Checked tabs are hidden on all devices.' : 'Only the admin can change this.';
   }
 
   function fillPrefOptions() {
     $('setDateFmt').innerHTML = U.FORMATS.map(([k, ex]) => `<option value="${k}">${ex}</option>`).join('');
-    $('setStartDay').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => `<option value="${i}">星期${U.WD[i]}</option>`).join('');
+    $('setStartDay').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => `<option value="${i}">${U.WD[i]}</option>`).join('');
   }
 
   function showTab(t) {
@@ -108,6 +108,7 @@ const App = (() => {
     $('setName').value = settings.name || '';
     $('setDateFmt').value = U.prefs.dateFmt;
     $('setStartDay').value = String(U.prefs.startDay);
+    $('setTheme').value = U.prefs.theme || 'auto';
     $('setStores').value = U.prefs.stores.join(', ');
     $('setStoreShort').value = U.prefs.stores.map(c => U.storeLetter(c)).join(', ');
     $('setCancel').hidden = !cancellable;
@@ -123,21 +124,21 @@ const App = (() => {
     const shorts = $('setStoreShort').value.split(/[,，、\s]+/).map(x => x.trim()).filter(Boolean);
     const storeShort = {};
     stores.forEach((c, i) => { storeShort[c] = shorts[i] || c.charAt(0).toUpperCase(); });
-    const p = { dateFmt: $('setDateFmt').value, startDay: Number($('setStartDay').value), stores, storeShort };
+    const p = { dateFmt: $('setDateFmt').value, startDay: Number($('setStartDay').value), stores, storeShort, theme: $('setTheme').value };
     const msg = (type, t) => { $('setMsg').className = 'msg ' + type; $('setMsg').textContent = t; $('setMsg').hidden = false; };
-    if (!$('setUrl').value.trim()) return msg('err', '請貼上試算表網址');
-    if (!url) return msg('err', '網址格式不對：請貼上 Apps Script 部署網址（https://script.google.com/macros/s/……/exec），或只貼 AKfycb 開頭的部署 ID');
-    if (!s.token) return msg('err', '請填寫密碼');
-    if (!s.name) return msg('err', '請填寫姓名');
-    if (!stores.length) return msg('err', '請至少填一間店');
+    if (!$('setUrl').value.trim()) return msg('err', 'Paste the sheet URL');
+    if (!url) return msg('err', 'Invalid URL. Paste the Apps Script deployment URL (https://script.google.com/macros/s/…/exec) or the AKfycb… ID');
+    if (!s.token) return msg('err', 'Enter the password');
+    if (!s.name) return msg('err', 'Enter your name');
+    if (!stores.length) return msg('err', 'Enter at least one store');
     const hide = [...$('setTabs').querySelectorAll('input:checked')].map(x => x.dataset.tab);
-    if (isAdmin && hide.length >= TABS.length) return msg('err', '至少要留一個分頁');
+    if (isAdmin && hide.length >= TABS.length) return msg('err', 'Keep at least one tab');
 
     $('setSave').disabled = true;
-    msg('ok', '連線中…');
+    msg('ok', 'Connecting…');
     try {
       const r = await Api.call({ action: 'ping' }, s);
-      if (!r.ok) throw new Error(r.error || '連線失敗');
+      if (!r.ok) throw new Error(r.error || 'Connection failed');
       const first = !settings.url;
       const connChanged = s.url !== settings.url || s.token !== settings.token || s.name !== settings.name;
       const prefsChanged = Object.keys(p).some(k => JSON.stringify(p[k]) !== JSON.stringify(U.prefs[k]));
@@ -146,7 +147,7 @@ const App = (() => {
       settings = s;
       if (isAdmin && JSON.stringify(hide) !== JSON.stringify(hiddenTabs)) {
         const h = await Api.call({ action: 'app.setHidden', hidden: hide }, s);
-        if (!h.ok) throw new Error(h.error || '分頁設定沒有存成功');
+        if (!h.ok) throw new Error(h.error || 'Could not save tab settings');
         hiddenTabs = h.hidden;
         chrome.storage.local.set({ hiddenTabs });
         applyHidden();

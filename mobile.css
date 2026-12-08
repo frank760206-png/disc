@@ -52,7 +52,7 @@ input, select, textarea { font-size: 16px; }
 @media (max-width: 440px) {
   .apptabs { gap: 6px; }
   .apptabs .seg { flex: 1; min-width: 0; }
-  .apptabs .seg button { flex: 1 1 auto; padding: 6px 4px; font-size: 14px; }
+  .apptabs .seg button { flex: 1 1 auto; padding: 6px 3px; font-size: 12.5px; letter-spacing: -.01em; }
 }
 
 /* 手機橫向：按鈕維持好點，但高度縮一點 */

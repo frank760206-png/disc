@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>營業額與排班</title>
+  <title>DISC</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="營業額排班">
+  <meta name="apple-mobile-web-app-title" content="DISC">
   <meta name="theme-color" content="#0f766e">
   <link rel="apple-touch-icon" href="icons/icon180.png">
   <link rel="icon" href="icons/icon192.png">
@@ -18,133 +18,139 @@
 <body>
   <header class="apptabs" id="appTop">
     <div class="seg" id="appSeg" role="tablist">
-      <button data-tab="home" role="tab">首頁</button>
-      <button data-tab="rev" role="tab">營業額</button>
-      <button data-tab="spend" role="tab">支出</button>
-      <button data-tab="wages" role="tab">薪資</button>
-      <button data-tab="sched" role="tab">排班</button>
-      <button data-tab="rent" role="tab">租屋</button>
-      <button data-tab="loan" role="tab">房貸</button>
+      <button data-tab="home" role="tab">Home</button>
+      <button data-tab="rev" role="tab">Revenue</button>
+      <button data-tab="spend" role="tab">Expense</button>
+      <button data-tab="wages" role="tab">Wage</button>
+      <button data-tab="sched" role="tab">Roster</button>
+      <button data-tab="rent" role="tab">Rent</button>
+      <button data-tab="loan" role="tab">Loan</button>
     </div>
-    <button id="openSettings" class="icon" title="設定" aria-label="設定">⚙</button>
+    <button id="openSettings" class="icon" title="Settings" aria-label="Settings">⚙</button>
   </header>
 
   <!-- 設定 -->
   <section id="setup" class="setup" hidden>
-    <h1>設定</h1>
-    <h2>連線</h2>
-    <label for="setUrl">試算表網址（Apps Script 部署網址）</label>
+    <h1>Settings</h1>
+    <h2>Connection</h2>
+    <label for="setUrl">Sheet URL (Apps Script deployment)</label>
     <input id="setUrl" autocapitalize="off" autocorrect="off" spellcheck="false" type="url" placeholder="https://script.google.com/macros/s/……/exec">
-    <label for="setToken">密碼</label>
+    <label for="setToken">Password</label>
     <input id="setToken" autocapitalize="off" autocorrect="off" spellcheck="false" type="password">
-    <label for="setName">你的姓名（記在營業額的「填寫人」）</label>
+    <label for="setName">Your name</label>
     <input id="setName" autocapitalize="off" autocorrect="off" spellcheck="false" type="text" maxlength="20">
 
-    <h2>顯示</h2>
+    <h2>Display</h2>
     <div class="grid2">
       <div>
-        <label for="setDateFmt">日期格式</label>
+        <label for="setDateFmt">Date format</label>
         <select id="setDateFmt"></select>
       </div>
       <div>
-        <label for="setStartDay">一週從哪天開始</label>
+        <label for="setStartDay">Week starts</label>
         <select id="setStartDay"></select>
       </div>
     </div>
     <div class="grid2">
       <div>
-        <label for="setStores">店名（用逗號分開）</label>
+        <label for="setStores">Stores (comma-separated)</label>
         <input id="setStores" type="text" placeholder="MC, QV">
       </div>
       <div>
-        <label for="setStoreShort">簡稱（依店名順序）</label>
+        <label for="setStoreShort">Short codes</label>
         <input id="setStoreShort" type="text" placeholder="M, Q">
       </div>
     </div>
-    <p class="hint">簡稱會用在行事曆、員工卡片和試算表，例如 M10-5。</p>
+    <p class="hint">Short codes appear on the roster, e.g. M10-5.</p>
+    <div class="grid2">
+      <div>
+        <label for="setTheme">Theme</label>
+        <select id="setTheme"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
+      </div>
+    </div>
 
-    <h2>分頁</h2>
-    <p class="hint" id="setTabsHint">勾選的分頁會隱藏，所有手機和電腦一起套用。</p>
+    <h2>Tabs</h2>
+    <p class="hint" id="setTabsHint">Checked tabs are hidden on all devices.</p>
     <div class="tabchecks" id="setTabs"></div>
 
     <div class="row">
-      <button id="setSave" class="primary">儲存</button>
-      <button id="setCancel" class="ghost" hidden>取消</button>
+      <button id="setSave" class="primary">Save</button>
+      <button id="setCancel" class="ghost" hidden>Cancel</button>
     </div>
     <div id="setMsg" class="msg" hidden></div>
   </section>
 
   <!-- 首頁、租屋、房貸：內容待定 -->
   <section id="home" class="stub" hidden>
-    <h1>首頁</h1>
-    <p>這裡之後會放總覽，例如今天的營業額、這週的班表、這個月的支出。</p>
-    <p class="hint">內容還沒決定，想好要放什麼再調整。</p>
+    <h1>Home</h1>
+    <p>Overview coming soon.</p>
+    
   </section>
   <section id="rent" class="stub" hidden>
-    <h1>租屋</h1>
-    <p class="hint">內容待定。</p>
+    <h1>Rent</h1>
+    <p class="hint">Coming soon.</p>
   </section>
   <section id="loan" class="loan" hidden>
     <div class="loanwrap">
       <div id="loanAlert" class="loanalert" hidden></div>
 
       <div class="loansum">
-        <div class="lstat"><span>剩餘本金</span><strong id="lBal">…</strong><small id="lBalSub"></small></div>
-        <div class="lstat"><span>目前年利率</span><strong id="lRate">…</strong><small id="lRateSub"></small></div>
-        <div class="lstat due"><span id="lDueLabel">本月應繳</span><strong id="lDue">…</strong><small id="lDueSub"></small></div>
-        <button type="button" id="lPayBtn" class="primary">登記繳款</button>
+        <div class="lstat"><span>Balance</span><strong id="lBal">…</strong><small id="lBalSub"></small></div>
+        <div class="lstat"><span>Rate</span><strong id="lRate">…</strong><small id="lRateSub"></small></div>
+        <div class="lstat due"><span id="lDueLabel">Due</span><strong id="lDue">…</strong><small id="lDueSub"></small></div>
+        <button type="button" id="lPayBtn" class="primary">Record payment</button>
       </div>
 
       <form id="lPayForm" class="lpayform" hidden novalidate>
-        <h2 id="lPayTitle">登記繳款</h2>
+        <h2 id="lPayTitle">Record payment</h2>
         <div class="lgrid">
-          <div><label for="lPayCount">這次繳幾期</label><select id="lPayCount"><option value="1">1 期</option></select></div>
-          <div><label for="lPayDate">繳款日期</label><input id="lPayDate" type="date"></div>
-          <div><label for="lPayAmt">金額</label><input id="lPayAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal"></div>
-          <div><label for="lPayStatus">狀態</label><select id="lPayStatus"><option>已繳</option><option>暫存</option></select></div>
+          <div><label for="lPayCount">Periods</label><select id="lPayCount"><option value="1">1</option></select></div>
+          <div><label for="lPayDate">Date</label><input id="lPayDate" type="date"></div>
+          <div><label for="lPayAmt">Amount</label><input id="lPayAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal"></div>
+          <div><label for="lPayStatus">Status</label><select id="lPayStatus"><option value="已繳">Paid</option><option value="暫存">Held</option></select></div>
         </div>
-        <label for="lPayNote">備註（選填）</label>
+        <label for="lPayNote">Note</label>
         <input id="lPayNote" type="text" maxlength="100">
         <div id="lPayPreview" class="lpreview"></div>
         <div class="row">
-          <button type="submit" id="lPaySave" class="primary">登記</button>
-          <button type="button" id="lPayCancel" class="ghost">取消</button>
+          <button type="submit" id="lPaySave" class="primary">Save</button>
+          <button type="button" id="lPayCancel" class="ghost">Cancel</button>
         </div>
         <div id="lPayMsg" class="msg" hidden></div>
       </form>
 
       <section class="lsec">
-        <header class="lsechead"><h2>每期繳款</h2><button type="button" id="lAll" class="ghost small">顯示全部</button></header>
+        <header class="lsechead"><h2>Payments</h2><button type="button" id="lAll" class="ghost small">Show all</button></header>
         <div id="lList" class="llist"></div>
       </section>
 
       <section class="lsec depbox">
-        <header class="lsechead"><h2>暫存帳款（定存）</h2></header>
+        <header class="lsechead"><h2>Held funds (deposit)</h2></header>
         <div class="depstats">
-          <div class="lstat"><span>暫存本金合計</span><strong id="dTotal">…</strong></div>
-          <div class="lstat"><span>定存年利率</span><strong id="dRate">…</strong><small id="dRateSub"></small></div>
-          <div class="lstat"><span>累計利息（到今天）</span><strong id="dInt">…</strong></div>
+          <div class="lstat"><span>Held total</span><strong id="dTotal">…</strong></div>
+          <div class="lstat"><span>Deposit rate</span><strong id="dRate">…</strong><small id="dRateSub"></small></div>
+          <div class="lstat"><span>Interest to date</span><strong id="dInt">…</strong></div>
         </div>
         <ul id="dItems" class="ditems"></ul>
-        <button type="button" id="dRateBtn" class="ghost small">改定存利率</button>
+        <button type="button" id="dRateBtn" class="ghost small">Change rate</button>
         <form id="dRateForm" class="lgrid drateform" hidden novalidate>
-          <div><label for="dRateIn">新的年利率（%）</label><input id="dRateIn" class="amount" type="number" min="0" max="30" step="0.01" inputmode="decimal"></div>
-          <div><label for="dRateDate">生效日</label><input id="dRateDate" type="date"></div>
-          <div class="row end"><button type="submit" class="primary">儲存</button><button type="button" id="dRateCancel" class="ghost">取消</button></div>
+          <div><label for="dRateIn">New rate (%)</label><input id="dRateIn" class="amount" type="number" min="0" max="30" step="0.01" inputmode="decimal"></div>
+          <div><label for="dRateDate">From</label><input id="dRateDate" type="date"></div>
+          <div class="row end"><button type="submit" class="primary">Save</button><button type="button" id="dRateCancel" class="ghost">Cancel</button></div>
         </form>
         <p class="hint" id="dRateHist"></p>
         <div id="dMsg" class="msg" hidden></div>
       </section>
 
       <details class="loannote">
-        <summary>原表的歷史紀錄說明</summary>
-        <p>第 1～32 期照原表的數字保留，沒有重算。以下幾點未來可能需要重算：</p>
+        <summary>Notes on history</summary>
+        <p>Periods 1–32 are kept as in the original sheet (not recalculated). Possible future fixes:</p>
         <ul>
-          <li>原表一直用 4.35% + 1% = 5.35%，沒有跟著央行調整（2025 年降到 3.60%，2026 年又升到 4.85%）。粗估過去多算了約 $1,700 的利息。</li>
-          <li>原表每月攤還本金用的是 NT$17,944（舊稿 6,460,000 ÷ 360），不是 6,430,500 ÷ 360 = NT$17,862.5，所以每期本金是 $865.19，不是 $861.26。</li>
-          <li>第 28～32 期（2026/6～10）是暫存，錢先存在另一個帳戶定存。</li>
+          <li>The sheet always used 4.35% + 1% = 5.35% and never followed RBA changes (3.60% in 2025, 4.85% in 2026). Roughly $1,700 extra interest.</li>
+          <li>Monthly principal used NT$17,944 (6,460,000 ÷ 360) instead of NT$17,862.5 (6,430,500 ÷ 360), so $865.19 instead of $861.26.</li>
+          <li>Periods 28–32 (Jun–Oct 2026) are held in a separate deposit account.</li>
         </ul>
-        <p>從第 33 期開始：每期本金固定 $861.26，利息 = 上期餘額 × 年利率 ÷ 12，年利率 = 繳款日當天的央行基準利率 + 1%。</p>
+        <p>From period 33: principal $861.26; interest = previous balance × rate ÷ 12; rate = RBA cash rate on the payment date + 1%.</p>
       </details>
     </div>
   </section>
@@ -153,21 +159,21 @@
   <section id="rev" class="rev" hidden>
    <div class="revwrap">
     <form id="revForm" novalidate>
-      <div class="seg storesw" id="revStore" role="tablist" aria-label="店"></div>
+      <div class="seg storesw" id="revStore" role="tablist" aria-label="Store"></div>
       <div class="datenav">
-        <button type="button" id="revPrev" class="icon" title="前一天" aria-label="前一天">‹</button>
+        <button type="button" id="revPrev" class="icon" title="Previous day" aria-label="Previous day">‹</button>
         <span class="datewrap">
           <span id="revDateBtn" class="datebtn" aria-hidden="true">
             <span id="revDateText"></span><span id="revDateTag" class="tag" hidden></span><span class="caret">▾</span>
           </span>
-          <input id="date" type="date" class="overpicker" title="按一下選日期" aria-label="營業日期">
+          <input id="date" type="date" class="overpicker" title="Pick a date" aria-label="Date">
         </span>
-        <button type="button" id="revNext" class="icon" title="後一天" aria-label="後一天">›</button>
-        <button type="button" id="revToday" class="ghost" hidden>今天</button>
+        <button type="button" id="revNext" class="icon" title="Next day" aria-label="Next day">›</button>
+        <button type="button" id="revToday" class="ghost" hidden>Today</button>
       </div>
       <div id="revDayState" class="daystate"></div>
 
-      <div class="sechead"><h2>營業額</h2><span class="hint" id="revWho"></span></div>
+      <div class="sechead"><h2>Revenue</h2><span class="hint" id="revWho"></span></div>
       <div class="revbox">
         <div class="row2 inline">
           <div class="inl"><label for="eftpos">Eftpos</label><input id="eftpos" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
@@ -179,44 +185,44 @@
           <div class="inl"><label for="uber">Uber</label><input id="uber" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
           <div class="inl"><label for="doordash">Doordash</label><input id="doordash" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
         </div>
-        <div class="total"><span>收入合計</span><strong id="total">0</strong></div>
-        <label for="note">備註</label>
-        <textarea id="note" rows="2" placeholder="例如：下午停電提早打烊"></textarea>
-        <button id="revSubmit" class="primary wide" type="submit">送出營業額</button>
+        <div class="total"><span>Total</span><strong id="total">0</strong></div>
+        <label for="note">Note</label>
+        <textarea id="note" rows="2" placeholder="e.g. closed early"></textarea>
+        <button id="revSubmit" class="primary wide" type="submit">Submit</button>
         <div id="revMsg" class="msg" hidden></div>
       </div>
 
-      <div class="sechead"><h2>薪資</h2><b id="payTotal">$0</b></div>
+      <div class="sechead"><h2>Wage</h2><b id="payTotal">$0</b></div>
       <div class="revbox expbox paybox" id="payBox">
-        <select id="payStaff" class="paystaff" aria-label="員工"></select>
+        <select id="payStaff" class="paystaff" aria-label="Staff"></select>
         <div class="row2 inline">
           <div class="inl"><label for="payCash">Cash</label><input id="payCash" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
           <div class="inl"><label for="payTr">EFT</label><input id="payTr" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
           <div class="inl"><label for="paySuper">Super</label><input id="paySuper" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
           <div class="inl"><label for="payAnnual">Annual</label><input id="payAnnual" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
         </div>
-        <input id="payNote" class="paynote" type="text" maxlength="80" placeholder="備註（選填）" aria-label="薪資備註">
-        <button type="button" id="payAdd" class="primary wide" title="新增這筆薪資">新增</button>
+        <input id="payNote" class="paynote" type="text" maxlength="80" placeholder="Note (optional)" aria-label="Wage note">
+        <button type="button" id="payAdd" class="primary wide" title="Add">Add</button>
         <div id="payMsg" class="msg" hidden></div>
         <ul id="payList" class="explist paylist"></ul>
         <div id="paySum" class="paysum" hidden></div>
       </div>
 
-      <div class="sechead"><h2>支出</h2><b id="expTotal">$0</b></div>
+      <div class="sechead"><h2>Expense</h2><b id="expTotal">$0</b></div>
       <div class="revbox expbox" id="expBox">
         <div class="expadd">
-          <input id="expItem" type="text" maxlength="60" placeholder="項目，例如 牛奶" aria-label="支出項目">
-          <select id="expCat" aria-label="分類"></select>
-          <input id="expAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="金額" aria-label="支出金額">
-          <select id="expPay" aria-label="付款方式"><option>現金</option><option>刷卡</option><option>轉帳</option></select>
-          <select id="expStore" aria-label="哪間店"></select>
+          <input id="expItem" type="text" maxlength="60" placeholder="Item, e.g. milk" aria-label="Item">
+          <select id="expCat" aria-label="Category"></select>
+          <input id="expAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Amount" aria-label="Amount">
+          <select id="expPay" aria-label="Payment"><option value="現金">Cash</option><option value="刷卡">Card</option><option value="轉帳">EFT</option></select>
+          <select id="expStore" aria-label="Store"></select>
         </div>
         <div class="expnewcat" id="expNewCat" hidden>
-          <input id="expCatName" type="text" maxlength="20" placeholder="新分類名稱，例如 包材" aria-label="新分類名稱">
-          <button type="button" id="expCatSave" class="ghost">加入</button>
-          <button type="button" id="expCatCancel" class="ghost">取消</button>
+          <input id="expCatName" type="text" maxlength="20" placeholder="New category" aria-label="New category">
+          <button type="button" id="expCatSave" class="ghost">Add</button>
+          <button type="button" id="expCatCancel" class="ghost">Cancel</button>
         </div>
-        <button type="button" id="expAdd" class="primary wide" title="新增這筆支出">新增</button>
+        <button type="button" id="expAdd" class="primary wide" title="Add">Add</button>
         <div id="expMsg" class="msg" hidden></div>
         <ul id="expList" class="explist"></ul>
       </div>
@@ -225,13 +231,13 @@
     <section class="months">
       <header class="mhead">
         <div class="mnav">
-          <button type="button" id="mPrev" class="icon" title="往前一個月" aria-label="往前一個月">‹</button>
+          <button type="button" id="mPrev" class="icon" title="Earlier" aria-label="Earlier">‹</button>
           <b id="mRange"></b>
-          <button type="button" id="mNext" class="icon" title="往後一個月" aria-label="往後一個月">›</button>
-          <button type="button" id="mThis" class="ghost" hidden>本月</button>
+          <button type="button" id="mNext" class="icon" title="Later" aria-label="Later">›</button>
+          <button type="button" id="mThis" class="ghost" hidden>Now</button>
         </div>
         <div class="row">
-          <div class="seg small" id="mMode"><button data-mode="cal">日曆</button><button data-mode="table">表格</button></div>
+          <div class="seg small" id="mMode"><button data-mode="cal">Calendar</button><button data-mode="table">Table</button></div>
         </div>
       </header>
       <div id="monthList" class="mlist"></div>
@@ -244,18 +250,18 @@
     <div class="spendwrap">
       <header class="mhead">
         <div class="mnav">
-          <button type="button" id="spPrev" class="icon" title="上個月" aria-label="上個月">‹</button>
+          <button type="button" id="spPrev" class="icon" title="Previous month" aria-label="Previous month">‹</button>
           <b id="spRange"></b>
-          <button type="button" id="spNext" class="icon" title="下個月" aria-label="下個月">›</button>
-          <button type="button" id="spThis" class="ghost" hidden>本月</button>
+          <button type="button" id="spNext" class="icon" title="Next month" aria-label="Next month">›</button>
+          <button type="button" id="spThis" class="ghost" hidden>Now</button>
         </div>
         <div class="row">
           <div class="seg small" id="spStore"></div>
-          <div class="seg small" id="spMode"><button data-mode="date">依日期</button><button data-mode="cat">依分類</button><button data-mode="item">依項目</button></div>
+          <div class="seg small" id="spMode"><button data-mode="date">Date</button><button data-mode="cat">Category</button><button data-mode="item">Item</button></div>
         </div>
       </header>
       <div class="spsum">
-        <div class="spbig"><span>這個月材料支出</span><strong id="spTotal">$0</strong><small id="spCount"></small></div>
+        <div class="spbig"><span>Expense this month</span><strong id="spTotal">$0</strong><small id="spCount"></small></div>
         <div class="sppay" id="spPay"></div>
       </div>
       <div id="spList" class="splist"></div>
@@ -268,18 +274,18 @@
     <div class="spendwrap">
       <header class="mhead">
         <div class="mnav">
-          <button type="button" id="wgPrev" class="icon" title="上個月" aria-label="上個月">‹</button>
+          <button type="button" id="wgPrev" class="icon" title="Previous month" aria-label="Previous month">‹</button>
           <b id="wgRange"></b>
-          <button type="button" id="wgNext" class="icon" title="下個月" aria-label="下個月">›</button>
-          <button type="button" id="wgThis" class="ghost" hidden>本月</button>
+          <button type="button" id="wgNext" class="icon" title="Next month" aria-label="Next month">›</button>
+          <button type="button" id="wgThis" class="ghost" hidden>Now</button>
         </div>
         <div class="row">
           <div class="seg small" id="wgStore"></div>
-          <div class="seg small" id="wgMode"><button data-mode="date">依日期</button><button data-mode="staff">依員工</button></div>
+          <div class="seg small" id="wgMode"><button data-mode="date">Date</button><button data-mode="staff">Staff</button></div>
         </div>
       </header>
       <div class="spsum">
-        <div class="spbig"><span>這個月薪資</span><strong id="wgTotal">$0</strong><small id="wgCount"></small></div>
+        <div class="spbig"><span>Wage this month</span><strong id="wgTotal">$0</strong><small id="wgCount"></small></div>
         <div class="sppay" id="wgPay"></div>
       </div>
       <div id="wgList" class="splist"></div>
@@ -292,43 +298,43 @@
     <div class="schedmain">
       <aside class="pool">
         <div class="pooltop" id="poolTop"></div>
-        <h2>員工</h2>
-        <p class="hint">拖到行事曆排班・點一下編輯・<span class="eyehint">眼睛</span>可隱藏</p>
+        <h2>Staff</h2>
+        <p class="hint">Drag to roster · tap to edit · <span class="eyehint">eye</span> hides</p>
         <div id="staffList" class="staff"></div>
         <form id="addStaff" class="addstaff" autocomplete="off">
-          <input id="newStaff" placeholder="新增員工" maxlength="20">
-          <button class="ghost" type="submit">＋ 新增</button>
+          <input id="newStaff" placeholder="New staff" maxlength="20">
+          <button class="ghost" type="submit">＋ Add</button>
         </form>
       </aside>
-      <div id="poolSplit" class="splitter" title="拖拉調整寬度，點兩下恢復"></div>
+      <div id="poolSplit" class="splitter" title="Drag to resize, double-click to reset"></div>
 
       <div class="schedright">
         <header class="caltop">
-          <div id="storeFilter" class="seg small storefilter" title="依店別篩選"></div>
+          <div id="storeFilter" class="seg small storefilter" title="Filter by store"></div>
           <div class="weeknav">
-            <button id="prevWeek" class="icon" title="上一週" aria-label="上一週">‹</button>
+            <button id="prevWeek" class="icon" title="Previous week" aria-label="Previous week">‹</button>
             <button id="weekLabel" class="weeklabel"></button>
-            <button id="nextWeek" class="icon" title="下一週" aria-label="下一週">›</button>
-            <button id="thisWeek" class="ghost" hidden>本週</button>
+            <button id="nextWeek" class="icon" title="Next week" aria-label="Next week">›</button>
+            <button id="thisWeek" class="ghost" hidden>This week</button>
             <input id="weekPick" type="date" class="hiddenpicker" tabindex="-1" aria-hidden="true">
           </div>
           <div class="tools" id="calTools">
             <span id="saveState" class="savestate"></span>
-            <select id="viewMode" title="排列方式" aria-label="排列方式">
-              <option value="auto">自動</option>
-              <option value="week">一週</option>
-              <option value="day">單日</option>
+            <select id="viewMode" title="Layout" aria-label="Layout">
+              <option value="auto">Auto</option>
+              <option value="week">Week</option>
+              <option value="day">Day</option>
             </select>
             <div class="menuwrap">
-              <button id="menuBtn" class="icon" title="更多" aria-label="更多">⋯</button>
+              <button id="menuBtn" class="icon" title="More" aria-label="More">⋯</button>
               <div id="menu" class="menu" hidden>
-                <button data-act="exportPdf">匯出班表 PDF（給員工）</button>
-                <button data-act="copyText">複製班表文字（貼到 LINE）</button>
-                <button data-act="copyLastWeek">套用上週班表</button>
-                <button data-act="clearWeek">清空這週</button>
+                <button data-act="exportPdf">Export PDF</button>
+                <button data-act="copyText">Copy as text</button>
+                <button data-act="copyLastWeek">Copy last week</button>
+                <button data-act="clearWeek">Clear this week</button>
                 <hr>
-                <button data-act="resetWidth">欄寬恢復自動</button>
-                <button data-act="reload">重新從試算表讀取</button>
+                <button data-act="resetWidth">Reset widths</button>
+                <button data-act="reload">Reload</button>
               </div>
             </div>
           </div>
@@ -339,7 +345,7 @@
             <div id="gridHead" class="gridhead"></div>
             <div id="gridBody" class="gridbody"></div>
           </div>
-          <div id="footSplit" class="hsplit" title="上下拖拉調整合計的高度，點兩下恢復"></div>
+          <div id="footSplit" class="hsplit" title="Drag to resize, double-click to reset"></div>
           <div id="footScroll" class="footscroll">
             <div id="gridFoot" class="gridfoot"></div>
           </div>
@@ -347,7 +353,7 @@
       </div>
     </div>
 
-    <div id="loading" class="loading" hidden>讀取中…</div>
+    <div id="loading" class="loading" hidden>Loading…</div>
   </section>
 
   <!-- 浮動元件 -->
@@ -357,8 +363,8 @@
     <div class="dialog">
       <p id="dialogText"></p>
       <div class="row end">
-        <button id="dialogNo" class="ghost">取消</button>
-        <button id="dialogYes" class="primary">確定</button>
+        <button id="dialogNo" class="ghost">Cancel</button>
+        <button id="dialogYes" class="primary">OK</button>
       </div>
     </div>
   </div>

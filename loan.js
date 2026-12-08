@@ -103,7 +103,7 @@ async function load(body, after) {
   try {
     const r = await Api.call(body, L.settings);
     if (seq !== L.seq) return r;
-    if (!r.ok) throw new Error(r.error || '讀取失敗');
+    if (!r.ok) throw new Error(r.error || 'Load failed');
     L.data = r;
     render();
     if (after) after(r);
@@ -131,16 +131,16 @@ function render() {
 
   // 摘要
   $('lBal').textContent = aud(bal);
-  $('lBalSub').textContent = `已還 ${pct(1 - bal / d.loan.principal)}`;
+  $('lBalSub').textContent = `${pct(1 - bal / d.loan.principal)} repaid`;
   $('lRate').textContent = pct(now.rate);
-  $('lRateSub').textContent = `央行基準利率 ${pct(now.base)} + 1%`;
+  $('lRateSub').textContent = `RBA ${pct(now.base)} + 1%`;
   if (firstOpen) {
-    $('lDueLabel').textContent = dueRows.length > 1 ? `應繳（${dueRows.length} 期未繳）` : (firstOpen.kind === 'due' ? '本月應繳' : '下期應繳');
+    $('lDueLabel').textContent = dueRows.length > 1 ? `Due (${dueRows.length} unpaid)` : (firstOpen.kind === 'due' ? 'Due' : 'Next due');
     $('lDue').textContent = aud(firstOpen.amount);
-    $('lDueSub').textContent = `第 ${firstOpen.n} 期・${ymLabel(firstOpen.ym)}｜本金 ${aud(firstOpen.principal)} + 利息 ${aud(firstOpen.interest)}`;
+    $('lDueSub').textContent = `#${firstOpen.n} · ${ymLabel(firstOpen.ym)} | principal ${aud(firstOpen.principal)} + interest ${aud(firstOpen.interest)}`;
   } else {
-    $('lDueLabel').textContent = '本月應繳';
-    $('lDue').textContent = '已還清';
+    $('lDueLabel').textContent = 'Due';
+    $('lDue').textContent = 'Paid off';
     $('lDueSub').textContent = '';
   }
   $('lPayBtn').disabled = !firstOpen;
@@ -156,20 +156,20 @@ function renderAlert(last, now) {
   const d = L.data, box = $('loanAlert'), msgs = [];
   if (last && Math.abs(last.rate - now.rate) > 1e-9 && now.since > last.date) {
     const up = now.rate > last.rate;
-    msgs.push(`央行 ${ymd(now.since)} ${up ? '調升' : '調降'}基準利率到 ${pct(now.base)}，房貸年利率從上次繳款用的 ${pct(last.rate)} 變成 <b>${pct(now.rate)}</b>，應繳金額已照新利率計算。`);
+    msgs.push(`RBA ${up ? 'raised' : 'cut'} the cash rate to ${pct(now.base)} on ${ymd(now.since)}. Loan rate changed from ${pct(last.rate)} to <b>${pct(now.rate)}</b>; amounts use the new rate.`);
   }
   if (d.fetchError === 'needAuth') {
     const lastRate = d.rates[d.rates.length - 1];
-    msgs.push(`還沒開啟自動抓央行利率，目前用內建的利率表（最新一筆 ${lastRate ? ymd(lastRate.date) : '—'}）。`);
+    msgs.push(`Auto RBA updates are off; using built-in rates (latest ${lastRate ? ymd(lastRate.date) : '—'}).`);
   } else if (d.fetchError) {
-    msgs.push(`央行利率暫時抓不到：${esc(d.fetchError)} <button type="button" id="lRefresh" class="ghost small">重試</button>`);
+    msgs.push(`Could not fetch RBA rate: ${esc(d.fetchError)} <button type="button" id="lRefresh" class="ghost small">Retry</button>`);
   }
   box.className = 'loanalert';
   box.innerHTML = msgs.map(m => `<p>${m}</p>`).join('');
   box.hidden = !msgs.length;
 }
 
-const KIND = { paid: ['已繳', 'paid'], temp: ['暫存', 'temp'], due: ['應繳', 'due'], plan: ['預估', 'plan'] };
+const KIND = { paid: ['Paid', 'paid'], temp: ['Held', 'temp'], due: ['Due', 'due'], plan: ['Est.', 'plan'] };
 
 function renderList() {
   const rows = L.rows || [];
@@ -180,18 +180,18 @@ function renderList() {
     const i = rows.findIndex(r => r.n === cur);
     show = rows.slice(Math.max(0, i - 4), i + 5);
   }
-  $('lAll').textContent = L.showAll ? `只看前後幾期` : `顯示全部 ${rows.length} 期`;
-  $('lList').innerHTML = `<table class="ltable"><thead><tr><th>期</th><th>日期</th><th>狀態</th><th class="num">金額</th><th class="num">餘額</th><th></th></tr></thead><tbody>` +
+  $('lAll').textContent = L.showAll ? `Show fewer` : `Show all ${rows.length}`;
+  $('lList').innerHTML = `<table class="ltable"><thead><tr><th>#</th><th>Date</th><th>Status</th><th class="num">Amount</th><th class="num">Balance</th><th></th></tr></thead><tbody>` +
     show.map(r => {
       const [label, cls] = KIND[r.kind];
       const date = r.date ? ymd(r.date) : ymLabel(r.ym);
       const canUndo = lastPaid && r.n === lastPaid.n && lastPaid.source !== '原表';
       const sub = r.kind === 'paid' || r.kind === 'temp'
-        ? (r.extra ? `<small>提前還本 ${aud(r.extra)}</small>` : '')
-        : `<small>利息 ${aud(r.interest)}</small>`;
-      return `<tr class="${r.n === cur ? 'cur' : ''} k-${cls}"><td>${r.n}${r.n === cur ? '<i class="curtag">本期</i>' : ''}</td><td>${esc(date)}</td>` +
+        ? (r.extra ? `<small>extra ${aud(r.extra)}</small>` : '')
+        : `<small>int. ${aud(r.interest)}</small>`;
+      return `<tr class="${r.n === cur ? 'cur' : ''} k-${cls}"><td>${r.n}${r.n === cur ? '<i class="curtag">now</i>' : ''}</td><td>${esc(date)}</td>` +
         `<td><span class="pill ${cls}">${label}</span></td><td class="num">${aud(r.amount)}${sub}</td><td class="num muted">${aud(r.balance)}</td>` +
-        `<td>${canUndo ? `<button type="button" class="del" data-undo="${r.n}" title="刪除這筆登記">×</button>` : ''}</td></tr>`;
+        `<td>${canUndo ? `<button type="button" class="del" data-undo="${r.n}" title="Delete">×</button>` : ''}</td></tr>`;
     }).join('') + '</tbody></table>';
 }
 
@@ -202,22 +202,22 @@ function renderDeposit() {
   $('dItems').innerHTML = items.map(p => {
     const x = depositInterest(p, today);
     total += p.amount; int += x.interest; usedRef = usedRef || x.usedRef;
-    return `<li><span>第 ${p.n} 期・${esc(ymd(p.date))} 存入</span><span class="num">${aud(p.amount)}</span><span class="num muted">${x.days} 天・利息 ${aud(x.interest)}</span></li>`;
-  }).join('') || '<li class="empty">目前沒有暫存的款項</li>';
+    return `<li><span>#${p.n} · ${esc(ymd(p.date))}</span><span class="num">${aud(p.amount)}</span><span class="num muted">${x.days} d · int. ${aud(x.interest)}</span></li>`;
+  }).join('') || '<li class="empty">No held funds</li>';
   $('dTotal').textContent = aud(total);
   $('dInt').textContent = aud(int);
   const rec = rateOn(d.depositRates, today);
   if (rec) {
     $('dRate').textContent = pct(rec.rate);
-    $('dRateSub').innerHTML = `${ymd(rec.date)} 起` + (usedRef ? '・較早的天數用參考值計算' : '');
+    $('dRateSub').innerHTML = `from ${ymd(rec.date)}` + (usedRef ? ' · earlier days use reference rate' : '');
   } else {
-    $('dRate').innerHTML = `${pct(d.depositRef.rate)} <i class="reftag">參考值</i>`;
+    $('dRate').innerHTML = `${pct(d.depositRef.rate)} <i class="reftag">ref.</i>`;
     $('dRateSub').textContent = d.depositRef.fallback
-      ? '還沒設定利率，先用原表的 5.3% 計算'
-      : `還沒設定利率，先用央行公布的 12 個月定存平均利率（${d.depositRef.asOf}）`;
+      ? 'No rate set; using 5.3% from the original sheet'
+      : `No rate set; using RBA 12-month deposit average (${d.depositRef.asOf})`;
   }
   const hist = d.depositRates || [];
-  $('dRateHist').textContent = hist.length ? '利率紀錄：' + hist.map(r => `${ymd(r.date)} 起 ${pct(r.rate)}`).join('、') : '';
+  $('dRateHist').textContent = hist.length ? 'History: ' + hist.map(r => `${pct(r.rate)} from ${ymd(r.date)}`).join(', ') : '';
 }
 
 // ---------- 登記繳款 ----------
@@ -227,7 +227,7 @@ function openPay() {
   f.hidden = false;
   const dueCount = (L.rows || []).filter(r => r.kind === 'due').length;
   const max = Math.min(12, (L.rows || []).filter(r => r.kind === 'due' || r.kind === 'plan').length);
-  $('lPayCount').innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1} 期${i + 1 === dueCount && dueCount > 1 ? '（目前未繳的全部）' : ''}</option>`).join('');
+  $('lPayCount').innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}">${i + 1}${i + 1 === dueCount && dueCount > 1 ? ' (all unpaid)' : ''}</option>`).join('');
   $('lPayCount').value = '1';
   $('lPayDate').value = L.data.today;
   $('lPayStatus').value = '已繳';
@@ -265,13 +265,13 @@ function preview(setAmount) {
   const amt = Number($('lPayAmt').value) || 0;
   const sp = split(prev, rt.rate, count, amt);
   const n0 = L.next.n;
-  $('lPayTitle').textContent = count > 1 ? `登記第 ${n0}～${n0 + count - 1} 期繳款` : `登記第 ${n0} 期繳款`;
-  let line = `年利率 ${pct(rt.rate)}・${count > 1 ? `${count} 期共應繳` : '應繳'} ${aud(sp.need)}`;
-  if (count > 1) line += '<br>' + sp.rows.map((r, i) => `第 ${n0 + i} 期 ${aud(r.due)}（利息 ${aud(r.interest)}）`).join('<br>');
-  else line += `（本金 ${aud(dueFor(prev, rt.rate).principal)} + 利息 ${aud(sp.rows[0].interest)}）`;
+  $('lPayTitle').textContent = count > 1 ? `Pay #${n0}–${n0 + count - 1}` : `Pay #${n0}`;
+  let line = `Rate ${pct(rt.rate)} · ${count > 1 ? `${count} periods due` : 'due'} ${aud(sp.need)}`;
+  if (count > 1) line += '<br>' + sp.rows.map((r, i) => `#${n0 + i} ${aud(r.due)} (int. ${aud(r.interest)})`).join('<br>');
+  else line += ` (principal ${aud(dueFor(prev, rt.rate).principal)} + interest ${aud(sp.rows[0].interest)})`;
   const extra = r2(amt - sp.need);
-  if (extra > 0.004) line += `<br><b>多繳 ${aud(extra)}，全部提前還本金</b>，餘額變成 ${aud(sp.rows[sp.rows.length - 1].balance)}`;
-  else if (extra < -0.004) line += `<br><span class="warnText">比應繳少 ${aud(-extra)}${count > 1 ? '，請確認金額或減少期數' : '，本金會少還這麼多'}</span>`;
+  if (extra > 0.004) line += `<br><b>Extra ${aud(extra)} goes to principal</b>; balance ${aud(sp.rows[sp.rows.length - 1].balance)}`;
+  else if (extra < -0.004) line += `<br><span class="warnText">Short by ${aud(-extra)}${count > 1 ? '. Check the amount or fewer periods' : '; less principal repaid'}</span>`;
   $('lPayPreview').innerHTML = line;
   L.payShort = count > 1 && extra < -0.004;
 }
@@ -280,17 +280,17 @@ async function savePay() {
   const amount = Number($('lPayAmt').value), date = $('lPayDate').value;
   const m = $('lPayMsg');
   const show = (t, x) => { m.className = 'msg ' + t; m.textContent = x; m.hidden = false; };
-  if (!date) return show('err', '請選繳款日期');
-  if (!(amount > 0)) return show('err', '請填金額');
-  if (L.payShort) return show('err', '金額不夠繳這幾期，請確認金額或減少期數');
+  if (!date) return show('err', 'Pick a date');
+  if (!(amount > 0)) return show('err', 'Enter an amount');
+  if (L.payShort) return show('err', 'Not enough for these periods');
   const count = Number($('lPayCount').value) || 1;
   $('lPaySave').disabled = true;
-  show('ok', '存檔中…');
+  show('ok', 'Saving…');
   try {
     const n0 = L.next.n;
     await load({ action: 'loan.pay', date, amount, count, status: $('lPayStatus').value, note: $('lPayNote').value.trim() });
     $('lPayForm').hidden = true;
-    toast(count > 1 ? `已登記第 ${n0}～${n0 + count - 1} 期，共 ${aud(amount)}` : `已登記第 ${n0} 期 ${aud(amount)}`);
+    toast(count > 1 ? `Recorded #${n0}–${n0 + count - 1}, ${aud(amount)}` : `Recorded #${n0} ${aud(amount)}`);
   } catch (e) {
     show('err', e.message);
   } finally {
@@ -301,13 +301,13 @@ async function savePay() {
 // 刪除最後一筆登記：要按兩次
 async function undo(n, btn) {
   if (!btn.classList.contains('confirm')) {
-    btn.classList.add('confirm'); btn.textContent = '確定刪除？';
+    btn.classList.add('confirm'); btn.textContent = 'Delete?';
     return;
   }
   btn.disabled = true;
   try {
     await load({ action: 'loan.undo', n });
-    toast(`已刪除第 ${n} 期的登記`);
+    toast(`Deleted #${n}`);
   } catch (e) {
     btn.disabled = false;
     toast(e.message);
@@ -318,19 +318,19 @@ async function saveDepRate() {
   const rate = Number($('dRateIn').value), date = $('dRateDate').value;
   const m = $('dMsg');
   const show = (t, x) => { m.className = 'msg ' + t; m.textContent = x; m.hidden = !x; };
-  if (!(rate >= 0) || $('dRateIn').value === '') return show('err', '請填年利率，例如 5.3');
-  if (!date) return show('err', '請選生效日');
+  if (!(rate >= 0) || $('dRateIn').value === '') return show('err', 'Enter a rate, e.g. 5.3');
+  if (!date) return show('err', 'Pick a date');
   try {
     await load({ action: 'loan.depositRate', date, rate: rate / 100 });
     $('dRateForm').hidden = true;
-    show('ok', `定存利率 ${date.replace(/-/g, '/')} 起改成 ${rate}%，之前的天數照舊利率計算`);
+    show('ok', `Deposit rate ${rate}% from ${date.replace(/-/g, '/')}`);
   } catch (e) {
     show('err', e.message);
   }
 }
 
 async function refresh() {
-  try { await load({ action: 'loan.refresh' }); toast('已更新央行利率'); } catch (e) { toast(e.message); }
+  try { await load({ action: 'loan.refresh' }); toast('RBA rate updated'); } catch (e) { toast(e.message); }
 }
 
 function toast(t) {
