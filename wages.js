@@ -74,7 +74,10 @@ function msg(type, text) {
   m.className = 'msg ' + type; m.textContent = text; m.hidden = false;
 }
 
-const storeTag = c => `<i class="st" data-st="${esc(c)}">${esc(c)}</i>`;
+const storeTag = c => `<i class="st" data-st="${esc(c)}" title="${esc(c)}">${esc(U.storeLetter(c))}</i>`;
+// 日期格：12/8 下面一行寫星期和當天小計
+const dateCell = (d, n, sum) => `<td class="dt" rowspan="${n}">${esc(U.fd(d, true))}<small>${esc(U.wd(d))}・${fmtAmt(sum)}</small></td>`;
+const noteOf = g => (g.notes.length ? `<small class="note">${esc(g.notes.join('・'))}</small>` : '');
 
 function render() {
   if (!stores().includes(P.store)) P.store = '';
@@ -102,30 +105,36 @@ function render() {
   $('wgList').innerHTML = P.mode === 'staff' ? renderByStaff(items, total) : renderByDate(items);
 }
 
-// 依日期：新的日子在上面，同一天同一間店同一個人合成一列
+// 這個月有用到的方式才列欄位（沒有 Annual 就不佔位子）
+const usedMethods = items => U.PAY_METHODS.filter(m => items.some(x => x.method === m));
+const cell = v => (v ? fmtAmt(v) : '<span class="mut">—</span>');
+
+// 依日期：新的日子在上面，同一天同一間店同一個人合成一列；日期格合併，下面寫當天小計
 function renderByDate(items) {
+  const ms = usedMethods(items);
   const days = {};
   items.forEach(x => (days[x.date] = days[x.date] || []).push(x));
-  return Object.keys(days).sort().reverse().map(d => {
+  const rows = Object.keys(days).sort().reverse().map(d => {
     const list = days[d], sum = list.reduce((a, x) => a + x.amount, 0);
     const groups = U.groupPay(list, x => x.store + '|' + x.staff);
-    return `<section class="spday"><h3><span>${esc(U.fdw(d))}</span><b>${fmtAmt(sum)}</b></h3><ul class="explist paylist">` +
-      groups.map(g => `<li><span class="n">${storeTag(g.store)}${esc(g.staff)}${U.payParts(g)}${g.notes.length ? `<small>${esc(g.notes.join('・'))}</small>` : ''}</span>` +
-        `<span class="a">${fmtAmt(g.total)}</span><button type="button" class="del" data-id="${esc(g.ids.join(','))}" title="刪除" aria-label="刪除 ${esc(g.staff)}">×</button></li>`).join('') +
-      '</ul></section>';
+    return groups.map((g, i) => `<tr${i === 0 ? ' class="dstart"' : ''}>` +
+      (i === 0 ? dateCell(d, groups.length, sum) : '') +
+      `<td class="nm">${P.store ? '' : storeTag(g.store)}${esc(g.staff)}${noteOf(g)}</td>` + ms.map(m => `<td class="num">${cell(g.by[m])}</td>`).join('') +
+      `<td class="num b">${fmtAmt(g.total)}</td>` +
+      `<td class="x"><button type="button" class="del" data-id="${esc(g.ids.join(','))}" title="刪除" aria-label="刪除 ${esc(g.staff)}">×</button></td></tr>`).join('');
   }).join('');
+  return `<div class="tscroll"><table class="dtable"><thead><tr><th>日期</th><th>員工</th>${ms.map(m => `<th class="num">${m}</th>`).join('')}<th class="num">合計</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 // 依員工：這個月每個人領了多少，領最多的在上面
 function renderByStaff(items, total) {
+  const ms = usedMethods(items);
   const groups = U.groupPay(items).sort((a, b) => b.total - a.total);
-  const days = {};
-  items.forEach(x => (days[x.staff] = days[x.staff] || new Set()).add(x.date));
-  const max = groups[0].total || 1;
-  return '<ul class="spitems">' + groups.map(g =>
-    `<li><div class="top"><span class="n">${esc(g.staff)}</span><span class="cnt">${days[g.staff].size} 天</span><b>${fmtAmt(g.total)}</b></div>` +
-    `<div class="bar"><i style="width:${Math.max(2, Math.round(g.total / max * 100))}%"></i></div>` +
-    `<div class="pct">${Math.round(g.total / total * 100)}%</div><div class="pmix">${U.payParts(g)}</div></li>`).join('') + '</ul>';
+  const sum = m => items.filter(x => x.method === m).reduce((a, x) => a + x.amount, 0);
+  return `<div class="tscroll"><table class="dtable"><thead><tr><th>員工</th><th class="num">天數</th>${ms.map(m => `<th class="num">${m}</th>`).join('')}<th class="num">合計</th><th class="num">占比</th></tr></thead><tbody>` +
+    groups.map(g => `<tr><td class="nm">${esc(g.staff)}</td><td class="num mut">${g.dates.size}</td>` + ms.map(m => `<td class="num">${cell(g.by[m])}</td>`).join('') +
+      `<td class="num b">${fmtAmt(g.total)}</td><td class="num mut">${Math.round(g.total / total * 100)}%</td></tr>`).join('') +
+    `</tbody><tfoot><tr><td>合計</td><td></td>${ms.map(m => `<td class="num">${fmtAmt(sum(m))}</td>`).join('')}<td class="num">${fmtAmt(total)}</td><td class="num">100%</td></tr></tfoot></table></div>`;
 }
 
 // 刪除要按兩次

@@ -2,13 +2,18 @@
 const App = (() => {
   const $ = id => document.getElementById(id);
   const TABS = ['home', 'rev', 'spend', 'wages', 'sched', 'rent', 'loan'];
+  const TAB_NAMES = { home: '首頁', rev: '營業額', spend: '支出', wages: '薪資', sched: '排班', rent: '租屋', loan: '房貸' };
   let settings = null, tab = 'home';
+  let hiddenTabs = [], isAdmin = false; // 後台設定：哪些分頁隱藏（全部裝置共用）
+  const visibleTabs = () => TABS.filter(k => !hiddenTabs.includes(k));
 
   async function init() {
     settings = await Api.getSettings();
     await U.loadPrefs();
-    const pref = await chrome.storage.local.get(['tab']);
+    const pref = await chrome.storage.local.get(['tab', 'hiddenTabs']);
     tab = TABS.includes(pref.tab) ? pref.tab : 'home';
+    hiddenTabs = Array.isArray(pref.hiddenTabs) ? pref.hiddenTabs : [];
+    applyHidden();
 
     fillPrefOptions();
     document.querySelectorAll('.apptabs .seg button').forEach(b => (b.onclick = () => {
@@ -27,6 +32,31 @@ const App = (() => {
     if (!settings.url || !settings.token || !settings.name) return openSettings(false);
     Rev.start(settings);
     showTab(tab);
+    loadAppSettings();
+  }
+
+  // 從後台讀「隱藏哪些分頁」，先用上次記住的，讀到再更新
+  async function loadAppSettings(s = settings) {
+    try {
+      const r = await Api.call({ action: 'app.get' }, s);
+      if (!r.ok) return;
+      isAdmin = !!r.admin;
+      hiddenTabs = (r.hidden || []).filter(k => TABS.includes(k));
+      chrome.storage.local.set({ hiddenTabs });
+      applyHidden();
+      if (!$('setup').hidden) renderTabChecks(); else if (hiddenTabs.includes(tab)) showTab(visibleTabs()[0] || 'rev');
+    } catch (e) { /* 讀不到就維持上次的 */ }
+  }
+
+  function applyHidden() {
+    if (visibleTabs().length === 0) hiddenTabs = [];
+    document.querySelectorAll('.apptabs .seg button').forEach(b => (b.hidden = hiddenTabs.includes(b.dataset.tab)));
+    if (hiddenTabs.includes(tab)) tab = visibleTabs()[0];
+  }
+
+  function renderTabChecks() {
+    $('setTabs').innerHTML = TABS.map(k => `<label class="chk"><input type="checkbox" data-tab="${k}"${hiddenTabs.includes(k) ? ' checked' : ''}${isAdmin ? '' : ' disabled'}>${TAB_NAMES[k]}</label>`).join('');
+    $('setTabsHint').textContent = isAdmin ? '勾選的分頁會隱藏，所有手機和電腦一起套用。' : '只有管理者可以設定要隱藏哪些分頁。';
   }
 
   function fillPrefOptions() {
@@ -82,6 +112,7 @@ const App = (() => {
     $('setStoreShort').value = U.prefs.stores.map(c => U.storeLetter(c)).join(', ');
     $('setCancel').hidden = !cancellable;
     $('setMsg').hidden = true;
+    renderTabChecks();
   }
 
   async function saveSettings() {
@@ -99,6 +130,8 @@ const App = (() => {
     if (!s.token) return msg('err', '請填寫密碼');
     if (!s.name) return msg('err', '請填寫姓名');
     if (!stores.length) return msg('err', '請至少填一間店');
+    const hide = [...$('setTabs').querySelectorAll('input:checked')].map(x => x.dataset.tab);
+    if (isAdmin && hide.length >= TABS.length) return msg('err', '至少要留一個分頁');
 
     $('setSave').disabled = true;
     msg('ok', '連線中…');
@@ -111,6 +144,14 @@ const App = (() => {
       await chrome.storage.sync.set(s);
       await U.savePrefs(p);
       settings = s;
+      if (isAdmin && JSON.stringify(hide) !== JSON.stringify(hiddenTabs)) {
+        const h = await Api.call({ action: 'app.setHidden', hidden: hide }, s);
+        if (!h.ok) throw new Error(h.error || '分頁設定沒有存成功');
+        hiddenTabs = h.hidden;
+        chrome.storage.local.set({ hiddenTabs });
+        applyHidden();
+      }
+      if (first || connChanged) loadAppSettings(s);
       if (first || connChanged) {
         Rev.start(settings);
         Sched.updateSettings(settings);
@@ -118,7 +159,7 @@ const App = (() => {
         Rev.refresh();
       }
       if (prefsChanged) Sched.prefsChanged();
-      showTab(first ? 'home' : tab);
+      showTab(first ? visibleTabs()[0] : hiddenTabs.includes(tab) ? visibleTabs()[0] : tab);
     } catch (e) {
       msg('err', e.message);
     } finally {

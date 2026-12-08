@@ -801,3 +801,44 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .paylist .n .st { margin-right: 6px; }
 .spitems .pmix { grid-column: 1 / -1; }
 #wages .mhead .row { display: flex; gap: 6px; flex-wrap: wrap; }
+/* 營業額頁的薪資列表：一個人一行 */
+.paylist li[data-staff] { grid-template-columns: auto minmax(0, 1fr) auto auto; cursor: pointer; }
+.paylist .nm { font-weight: 600; white-space: nowrap; }
+.paylist .pl { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.paylist .pl i { font-style: normal; opacity: .8; }
+.paylist li[data-staff]:hover .nm { color: var(--accent); }
+.paysum i { margin: 0 2px; }
+/* 支出頁、薪資頁：表格 */
+.tscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px; }
+.dtable { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.dtable th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 6px; border-bottom: 1px solid var(--line-strong); white-space: nowrap; position: sticky; top: 0; background: var(--bg); }
+.dtable td { padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
+.dtable tr.dstart td { border-top: 1px solid var(--line-strong); }
+.dtable tbody tr:first-child td { border-top: 0; }
+.dtable .num { text-align: right; }
+.dtable .mut, .dtable .mut * { color: var(--muted); }
+.dtable .b { font-weight: 600; }
+.dtable .nm { font-weight: 600; }
+.dtable .wrap { white-space: normal; min-width: 6em; overflow-wrap: anywhere; }
+.dtable td.dt { vertical-align: top; font-weight: 600; }
+.dtable td.dt small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+.dtable td.x { width: 1%; padding: 2px 0; text-align: right; }
+.dtable tfoot td { font-weight: 700; border-top: 1px solid var(--line-strong); border-bottom: 0; }
+.dtable .st { font-style: normal; font-size: 10px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--line-strong); color: var(--muted); }
+.dtable .st[data-st="MC"] { border-color: var(--mc); color: var(--mc); }
+.dtable .st[data-st="QV"] { border-color: var(--qv); color: var(--qv); }
+.dtable .del { border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 6px; }
+.dtable .del:hover { background: var(--bg); color: var(--err); }
+.dtable .del.confirm { font-size: 12px; color: var(--err); background: var(--err-bg); white-space: nowrap; }
+#spend .mhead .row { display: flex; gap: 6px; flex-wrap: wrap; }
+/* 設定：隱藏分頁 */
+.tabchecks { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 8px; }
+.tabchecks .chk { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; margin: 0; }
+.tabchecks input { width: 16px; height: 16px; margin: 0; }
+.apptabs .seg button[hidden] { display: none; }
+.dtable td.nm .st { margin-right: 5px; }
+.dtable td.nm small.note { display: block; font-weight: 400; font-size: 11px; color: var(--muted); white-space: normal; max-width: 12em; }
+@media (max-width: 600px) {
+  .dtable { font-size: 12.5px; }
+  .dtable th, .dtable td { padding: 6px 4px; }
+}

@@ -1,6 +1,6 @@
 // ============ 營業額 ============
 // 上面一張卡片：Eftpos、Cash、各外送 → 送出營業額
-// 下面一張卡片：薪資，選一個人、填現金／轉帳／Super／Annual，新增後列在下面（記在「發薪紀錄」）
+// 下面一張卡片：薪資，選一個人、填 Cash／EFT／Super／Annual，新增後列在下面（記在「發薪紀錄」）；選到已經記過的人就是更新
 (() => {
 const $ = id => document.getElementById(id);
 const { addDays, todayStr, toMin, hrs, money, esc } = U;
@@ -8,7 +8,8 @@ const REV = ['eftpos', 'cash', 'panda', 'pandaPay', 'uber', 'doordash'];
 let settings, bound = false, existRev = false, daySeq = 0, expSeq = 0, paySeq = 0;
 let filled = null;   // 營業額的填寫日期和填寫人 { at, by }
 let staff = [];      // 員工名單（排班頁設定的員工）
-const PAY_IN = [['payCash', '現金'], ['payTr', '轉帳'], ['paySuper', 'Super'], ['payAnnual', 'Annual']];
+const PAY_IN = [['payCash', 'Cash'], ['payTr', 'EFT'], ['paySuper', 'Super'], ['payAnnual', 'Annual']];
+let payGroups = new Map(); // 這天這間店，每個人已經記的薪資
 let store = '';       // 目前在看哪間店（MC／QV）
 
 const stores = () => (U.prefs.stores && U.prefs.stores.length ? U.prefs.stores : ['MC', 'QV']);
@@ -49,7 +50,16 @@ async function start(s) {
       const b = e.target.closest('button[data-id]');
       if (b) delPay(b.dataset.id, b);
     });
-    $('payStaff').addEventListener('change', () => { if ($('payStaff').value) $('payCash').focus(); });
+    $('payStaff').addEventListener('change', () => { pickStaff(); if ($('payStaff').value) $('payCash').focus(); });
+    // 點列表裡的人＝叫出來改
+    $('payList').addEventListener('click', e => {
+      if (e.target.closest('button')) return;
+      const li = e.target.closest('li[data-staff]');
+      if (!li) return;
+      $('payStaff').value = li.dataset.staff;
+      pickStaff();
+      $('payCash').focus();
+    });
     $('revForm').addEventListener('submit', e => { e.preventDefault(); submitRev(false); });
     $('revPrev').onclick = () => setDate(addDays($('date').value, -1));
     $('revNext').onclick = () => setDate(addDays($('date').value, 1));
@@ -338,21 +348,32 @@ async function delExpense(id, btn) {
 }
 
 // ---------- 薪資（發薪紀錄）----------
-const PAY_ORDER = ['現金', '轉帳', 'Super', 'Annual'];
-
 function renderPay(r) {
   const payItems = (r && r.items) || [];
   const t = (r && r.totals) || {};
   $('payTotal').textContent = fmtAmt(t.total || 0);
-  // 同一個人合成一列：現金、轉帳…分開列在名字下面
+  // 同一個人合成一行：名字　Cash $500 / EFT $300　合計
   const groups = U.groupPay(payItems);
+  payGroups = new Map(groups.map(g => [g.staff, g]));
   $('payList').innerHTML = groups.length
-    ? groups.map(g => `<li><span class="n">${esc(g.staff)}${U.payParts(g)}${g.notes.length ? `<small>${esc(g.notes.join('・'))}</small>` : ''}</span>` +
+    ? groups.map(g => `<li data-staff="${esc(g.staff)}" title="${esc(g.notes.join('・') || '點一下修改')}"><span class="nm">${esc(g.staff)}</span><span class="pl">${esc(U.payLine(g))}</span>` +
         `<span class="a">${fmtAmt(g.total)}</span><button type="button" class="del" data-id="${esc(g.ids.join(','))}" title="刪除 ${esc(g.staff)} 這天的薪資" aria-label="刪除 ${esc(g.staff)}">×</button></li>`).join('')
     : `<li class="empty">${r ? '這天還沒有記薪資' : '讀取中…'}</li>`;
-  const parts = PAY_ORDER.filter(m => t[m]).map(m => `${m} <b>${fmtAmt(t[m])}</b>`);
-  $('paySum').innerHTML = parts.join('<i>・</i>');
+  const parts = U.PAY_METHODS.filter(m => t[m]).map(m => `${m} <b>${fmtAmt(t[m])}</b>`);
+  $('paySum').innerHTML = parts.join('<i>/</i>');
   $('paySum').hidden = parts.length < 2;
+  pickStaff(true);
+}
+
+// 選員工：這天已經記過的人，把數字帶進來，按鈕變成「更新」
+function pickStaff(keepTyped) {
+  const g = payGroups.get($('payStaff').value);
+  const btn = $('payAdd');
+  btn.textContent = g ? '更新' : '新增';
+  btn.classList.toggle('update', !!g);
+  if (keepTyped && !g) return;
+  PAY_IN.forEach(([id, m]) => ($(id).value = g && g.by[m] ? g.by[m] : ''));
+  $('payNote').value = g ? g.notes.join('・') : '';
 }
 
 function payMsg(type, text) {
@@ -363,6 +384,9 @@ function payMsg(type, text) {
 
 async function loadPay(d) {
   const seq = ++paySeq;
+  $('payStaff').value = '';
+  PAY_IN.forEach(([id]) => ($(id).value = ''));
+  $('payNote').value = '';
   renderPay(null);
   payMsg();
   try {
@@ -387,22 +411,25 @@ async function addPay() {
     amounts[m] = n;
     if (n) done.push(`${m} ${fmtAmt(n)}`);
   }
-  if (!done.length) { payMsg('err', '請至少填一個金額'); $('payCash').focus(); return; }
+  const old = payGroups.get(who);
+  if (!done.length && !old) { payMsg('err', '請至少填一個金額'); $('payCash').focus(); return; }
   const d = $('date').value, st = store, btn = $('payAdd');
   btn.disabled = true; btn.textContent = '存檔中…';
   try {
-    const r = await Api.call({ action: 'pay.add', date: d, store: st, staff: who, amounts, note: $('payNote').value.trim() }, settings);
-    if (!r.ok) throw new Error(r.error || '新增失敗');
+    const r = await Api.call({ action: 'pay.add', date: d, store: st, staff: who, amounts, note: $('payNote').value.trim(), replace: !!old }, settings);
+    if (!r.ok) throw new Error(r.error || '存檔失敗');
+    $('payStaff').value = '';
     if (d === $('date').value && st === store) renderPay(r);
     PAY_IN.forEach(([id]) => ($(id).value = ''));
-    $('payNote').value = ''; $('payStaff').value = '';
-    payMsg('ok', `已新增：${who} ${done.join('、')}`);
-    if (amounts['現金']) Months.reload(d);
+    $('payNote').value = '';
+    payMsg('ok', old ? (done.length ? `已更新：${who} ${done.join(' / ')}` : `已刪除 ${who} 這天的薪資`) : `已新增：${who} ${done.join(' / ')}`);
+    if (amounts.Cash || (old && old.by.Cash)) Months.reload(d);
     $('payStaff').focus();
   } catch (e) {
     payMsg('err', e.message);
   } finally {
-    btn.disabled = false; btn.textContent = '新增';
+    btn.disabled = false;
+    pickStaff(true);
   }
 }
 

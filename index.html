@@ -63,6 +63,10 @@
     </div>
     <p class="hint">簡稱會用在行事曆、員工卡片和試算表，例如 M10-5。</p>
 
+    <h2>分頁</h2>
+    <p class="hint" id="setTabsHint">勾選的分頁會隱藏，所有手機和電腦一起套用。</p>
+    <div class="tabchecks" id="setTabs"></div>
+
     <div class="row">
       <button id="setSave" class="primary">儲存</button>
       <button id="setCancel" class="ghost" hidden>取消</button>
@@ -186,8 +190,8 @@
       <div class="revbox expbox paybox" id="payBox">
         <select id="payStaff" class="paystaff" aria-label="員工"></select>
         <div class="row2 inline">
-          <div class="inl"><label for="payCash">現金</label><input id="payCash" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
-          <div class="inl"><label for="payTr">轉帳</label><input id="payTr" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+          <div class="inl"><label for="payCash">Cash</label><input id="payCash" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+          <div class="inl"><label for="payTr">EFT</label><input id="payTr" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
           <div class="inl"><label for="paySuper">Super</label><input id="paySuper" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
           <div class="inl"><label for="payAnnual">Annual</label><input id="payAnnual" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
         </div>
@@ -245,7 +249,10 @@
           <button type="button" id="spNext" class="icon" title="下個月" aria-label="下個月">›</button>
           <button type="button" id="spThis" class="ghost" hidden>本月</button>
         </div>
-        <div class="seg small" id="spMode"><button data-mode="date">依日期</button><button data-mode="cat">依分類</button><button data-mode="item">依項目</button></div>
+        <div class="row">
+          <div class="seg small" id="spStore"></div>
+          <div class="seg small" id="spMode"><button data-mode="date">依日期</button><button data-mode="cat">依分類</button><button data-mode="item">依項目</button></div>
+        </div>
       </header>
       <div class="spsum">
         <div class="spbig"><span>這個月材料支出</span><strong id="spTotal">$0</strong><small id="spCount"></small></div>
