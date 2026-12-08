@@ -344,9 +344,11 @@ function renderPay(r) {
   const payItems = (r && r.items) || [];
   const t = (r && r.totals) || {};
   $('payTotal').textContent = fmtAmt(t.total || 0);
-  $('payList').innerHTML = payItems.length
-    ? payItems.map(x => `<li><span class="n">${esc(x.staff)}${x.note ? `<small>${esc(x.note)}</small>` : ''}</span><span class="p pm" data-m="${esc(x.method)}">${esc(x.method)}</span>` +
-        `<span class="a">${fmtAmt(x.amount)}</span><button type="button" class="del" data-id="${esc(x.id)}" title="刪除這筆" aria-label="刪除 ${esc(x.staff)} 這筆">×</button></li>`).join('')
+  // 同一個人合成一列：現金、轉帳…分開列在名字下面
+  const groups = U.groupPay(payItems);
+  $('payList').innerHTML = groups.length
+    ? groups.map(g => `<li><span class="n">${esc(g.staff)}${U.payParts(g)}${g.notes.length ? `<small>${esc(g.notes.join('・'))}</small>` : ''}</span>` +
+        `<span class="a">${fmtAmt(g.total)}</span><button type="button" class="del" data-id="${esc(g.ids.join(','))}" title="刪除 ${esc(g.staff)} 這天的薪資" aria-label="刪除 ${esc(g.staff)}">×</button></li>`).join('')
     : `<li class="empty">${r ? '這天還沒有記薪資' : '讀取中…'}</li>`;
   const parts = PAY_ORDER.filter(m => t[m]).map(m => `${m} <b>${fmtAmt(t[m])}</b>`);
   $('paySum').innerHTML = parts.join('<i>・</i>');
@@ -413,7 +415,7 @@ async function delPay(id, btn) {
   }
   btn.disabled = true;
   try {
-    const r = await Api.call({ action: 'pay.delete', id }, settings);
+    const r = await Api.call({ action: 'pay.delete', ids: id.split(',') }, settings);
     if (!r.ok) throw new Error(r.error || '刪除失敗');
     renderPay(r);
     payMsg('ok', '已刪除');

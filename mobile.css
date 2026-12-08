@@ -48,6 +48,13 @@ input, select, textarea { font-size: 16px; }
   .expadd input, .expadd select { height: 36px; }
 }
 
+/* 手機直向：七個分頁要塞得下 */
+@media (max-width: 440px) {
+  .apptabs { gap: 6px; }
+  .apptabs .seg { flex: 1; min-width: 0; }
+  .apptabs .seg button { flex: 1 1 auto; padding: 6px 4px; font-size: 14px; }
+}
+
 /* 手機橫向：按鈕維持好點，但高度縮一點 */
 @media (orientation: landscape) and (max-height: 500px) {
   .icon, .caltop .tools .icon { width: 32px; height: 30px; }

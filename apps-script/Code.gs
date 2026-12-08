@@ -1018,17 +1018,19 @@ function payAdd(data) {
   return payList({ date, store });
 }
 
+// 刪除一筆或多筆（ids：同一個人同一天的幾筆一起刪）
 function payDelete(data) {
-  const id = String(data.id || '');
+  const ids = (Array.isArray(data.ids) ? data.ids : [data.id]).map(String).filter(Boolean);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = getPaySheet(ss, false);
-  const hit = sheet && payRows(sheet).find(x => x.id === id);
-  if (!hit) throw new Error('找不到這筆薪資，可能已經刪掉了');
-  sheet.deleteRow(hit.row);
-  paySync(ss, hit.date, hit.store);
-  getLogSheet(ss).appendRow([new Date(), safe(String(data.name || '')), hit.date, `刪除薪資（${hit.store}）`, '', '', '', '', '',
-    PAY_SHEET, '', `${hit.staff} ${hit.method} ${hit.amount}`, '']);
-  return payList({ date: hit.date, store: hit.store });
+  const hits = sheet ? payRows(sheet).filter(x => ids.indexOf(x.id) >= 0) : [];
+  if (!hits.length) throw new Error('找不到這筆薪資，可能已經刪掉了');
+  hits.slice().sort((a, b) => b.row - a.row).forEach(h => sheet.deleteRow(h.row));
+  const done = {};
+  hits.forEach(h => { const k = h.date + '|' + h.store; if (!done[k]) { done[k] = 1; paySync(ss, h.date, h.store); } });
+  getLogSheet(ss).appendRow([new Date(), safe(String(data.name || '')), hits[0].date, `刪除薪資（${hits[0].store}）`, '', '', '', '', '',
+    PAY_SHEET, '', hits.map(h => `${h.staff} ${h.method} ${h.amount}`).join('、'), '']);
+  return payList({ date: hits[0].date, store: hits[0].store });
 }
 
 // ===================== 房貸（澳洲借款） =====================

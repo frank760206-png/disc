@@ -792,3 +792,12 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .paybox .paynote { width: 100%; height: 36px; box-sizing: border-box; margin-top: 8px; }
 .paybox #payAdd { margin-top: 8px; }
 .paybox .explist { margin-top: 10px; }
+/* 薪資：同一個人的各方式金額列在名字下面 */
+.pparts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.pparts .pm { font-style: normal; font-size: 11px; line-height: 1.5; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pparts .pm[data-m="現金"] { color: var(--ok); border-color: currentColor; }
+.pparts .pm[data-m="轉帳"] { color: var(--accent); border-color: currentColor; }
+.paylist li { grid-template-columns: minmax(0, 1fr) auto auto; }
+.paylist .n .st { margin-right: 6px; }
+.spitems .pmix { grid-column: 1 / -1; }
+#wages .mhead .row { display: flex; gap: 6px; flex-wrap: wrap; }

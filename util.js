@@ -75,6 +75,22 @@ const U = (() => {
   const NAMED = { MC: '#2563eb', QV: '#e0a800' };
   const storeColor = c => NAMED[String(c).toUpperCase()] || STORE_COLORS[Math.max(0, prefs.stores.indexOf(c)) % STORE_COLORS.length];
 
-  return { t12, storeLetter, storeColor, WD, pad, ds, pd, addDays, todayStr, wd, toMin, toHM, hrs, money, esc,
+  // 薪資：同一個人合成一組（營業額頁的當天列表、薪資頁共用）
+  const PAY_METHODS = ['現金', '轉帳', 'Super', 'Annual'];
+  const groupPay = (items, keyOf = x => x.staff) => {
+    const map = new Map();
+    items.forEach(x => {
+      const k = keyOf(x);
+      const g = map.get(k) || { key: k, staff: x.staff, store: x.store, date: x.date, total: 0, by: {}, ids: [], notes: [] };
+      g.total += x.amount; g.by[x.method] = (g.by[x.method] || 0) + x.amount; g.ids.push(x.id);
+      if (x.note && !g.notes.includes(x.note)) g.notes.push(x.note);
+      map.set(k, g);
+    });
+    return [...map.values()];
+  };
+  const payParts = g => `<span class="pparts">${PAY_METHODS.filter(m => g.by[m]).map(m =>
+    `<i class="pm" data-m="${m}">${m} $${Number(g.by[m]).toLocaleString('zh-TW', { maximumFractionDigits: 2 })}</i>`).join('')}</span>`;
+
+  return { t12, storeLetter, storeColor, WD, PAY_METHODS, groupPay, payParts, pad, ds, pd, addDays, todayStr, wd, toMin, toHM, hrs, money, esc,
     prefs, DEFAULTS, FORMATS, loadPrefs, savePrefs, fd, fdw, weekStartOf, pickDate };
 })();
