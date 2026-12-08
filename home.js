@@ -6,7 +6,7 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 // 圓餅圖的顏色（依序給分類）
 const PIE = ['#0f766e', '#7c3aed', '#c2410c', '#0369a1', '#be123c', '#4d7c0f', '#a16207', '#4338ca', '#0e7490', '#9d174d'];
 const WAGE_COLOR = '#64748b';
-const H = { settings: null, month: null, store: '', wage: false, barMode: 'rev', data: null, seq: 0, bound: false };
+const H = { settings: null, month: null, store: '', wage: false, barMode: 'side', data: null, seq: 0, bound: false };
 
 const thisMonth = () => todayStr().slice(0, 7);
 const lastDay = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m, 0).getDate(); };
@@ -23,7 +23,7 @@ async function bind() {
   const pref = await chrome.storage.local.get(['homeStore', 'homeWage', 'homeBarMode']);
   H.store = pref.homeStore || '';
   H.wage = !!pref.homeWage;
-  H.barMode = pref.homeBarMode === 'net' ? 'net' : 'rev';
+  H.barMode = pref.homeBarMode === 'stack' ? 'stack' : 'side';
   $('hBarMode').addEventListener('click', e => {
     const b = e.target.closest('button[data-mode]');
     if (!b) return;
@@ -113,52 +113,55 @@ function render() {
   renderPie(shown);
 }
 
-// ---------- 營業額長條圖：每天一組，MC、QV 並排比較；可切換成「營業額 − 薪資」 ----------
+// ---------- 營業額長條圖：Compare＝MC、QV 並排；Total＝疊在一起看合計 ----------
 function renderBars(shown) {
   const k = H.month, n = lastDay(k), today = todayStr();
   const days = Array.from({ length: n }, (_, i) => `${k}-${pad(i + 1)}`);
-  const rev = (c, d) => (H.data.rev[c] && H.data.rev[c][d] ? income(H.data.rev[c][d]) : 0);
-  // 當天那間店發的薪資（Cash、EFT、Super、Annual 全部）
-  const wageOf = {};
-  H.data.pay.forEach(x => { const key = x.store + '|' + x.date; wageOf[key] = (wageOf[key] || 0) + x.amount; });
-  const net = H.barMode === 'net';
-  const val = (c, d) => rev(c, d) - (net ? wageOf[c + '|' + d] || 0 : 0);
-  const has = (c, d) => rev(c, d) || (net && wageOf[c + '|' + d]);
-
-  const sum = days.reduce((a, d) => a + shown.reduce((b, c) => b + rev(c, d), 0), 0);
-  const filled = days.filter(d => shown.some(c => rev(c, d))).length;
+  const val = (c, d) => (H.data.rev[c] && H.data.rev[c][d] ? income(H.data.rev[c][d]) : 0);
+  const totals = days.map(d => shown.reduce((a, c) => a + val(c, d), 0));
+  const sum = totals.reduce((a, v) => a + v, 0);
+  const filled = totals.filter(v => v > 0).length;
   $('hRev').textContent = amt(sum);
   $('hRevSub').textContent = filled ? `Avg ${amt(sum / filled)} · ${filled} days` : 'No data';
   H.revSum = sum;
 
+  const side = H.barMode === 'side' && shown.length > 1;
   const W = 640, Hh = 220, L = 36, R = 6, T = 14, B = 22;
-  const vals = days.flatMap(d => shown.map(c => (has(c, d) ? val(c, d) : 0)));
-  const hi = Math.max(100, ...vals), lo = Math.min(0, ...vals);
-  const step = niceStep((hi - lo) / 4);
-  const top = Math.ceil(hi / step) * step, bot = Math.floor(lo / step) * step;
-  const y = v => T + (Hh - T - B) * (top - v) / (top - bot);
+  const max = Math.max(100, ...(side ? days.flatMap(d => shown.map(c => val(c, d))) : totals));
+  const step = niceStep(max / 4);
+  const top = Math.ceil(max / step) * step;
+  const y = v => T + (Hh - T - B) * (1 - v / top);
   const bw = (W - L - R) / n;
-  const inner = bw * 0.8, sub = inner / shown.length;
   let svg = `<svg viewBox="0 0 ${W} ${Hh}" class="hchart" role="img" aria-label="Daily revenue">`;
-  for (let v = bot; v <= top + 0.1; v += step) {
-    svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid${v === 0 ? ' zero' : ''}"/><text x="${L - 4}" y="${y(v) + 3}" class="ax" text-anchor="end">${v < 0 ? '−' + short(-v) : short(v)}</text>`;
+  for (let v = 0; v <= top + 0.1; v += step) {
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 4}" y="${y(v) + 3}" class="ax" text-anchor="end">${short(v)}</text>`;
   }
   days.forEach((d, i) => {
-    const x0 = L + i * bw + bw * 0.1;
-    const tip = [U.fdw(d)].concat(shown.map(c => `${c} ${amt(rev(c, d))}` + (net ? ` − wage ${amt(wageOf[c + '|' + d] || 0)} = ${amt(val(c, d))}` : ''))).join('\n');
+    const tip = [`${U.fdw(d)}: ${amt(totals[i])}`].concat(shown.length > 1 ? shown.map(c => `${c} ${amt(val(c, d))}`) : []).join('\n');
     svg += `<g data-day="${d}" data-store="${esc(H.store || shown[0])}" class="bar${d > today ? ' future' : ''}"><title>${esc(tip)}</title>`;
     svg += `<rect x="${L + i * bw}" y="${T}" width="${bw}" height="${Hh - T - B}" class="hit"/>`;
-    shown.forEach((c, j) => {
-      if (!has(c, d)) return;
-      const v = val(c, d), y0 = y(Math.max(0, v)), y1 = y(Math.min(0, v));
-      svg += `<rect x="${x0 + j * sub + 0.4}" y="${y0}" width="${Math.max(1, sub - 0.8)}" height="${Math.max(0.5, y1 - y0)}" rx="1" style="fill:${U.storeColor(c)}"${v < 0 ? ' class="neg"' : ''}/>`;
-    });
+    if (side) {
+      const x0 = L + i * bw + bw * 0.1, sub = bw * 0.8 / shown.length;
+      shown.forEach((c, j) => {
+        const v = val(c, d);
+        if (v) svg += `<rect x="${x0 + j * sub + 0.4}" y="${y(v)}" width="${Math.max(1, sub - 0.8)}" height="${Math.max(0.5, y(0) - y(v))}" rx="1" style="fill:${U.storeColor(c)}"/>`;
+      });
+    } else {
+      const x = L + i * bw + bw * 0.15, w = bw * 0.7;
+      let base = 0;
+      shown.forEach(c => {
+        const v = val(c, d);
+        if (!v) return;
+        svg += `<rect x="${x}" y="${y(base + v)}" width="${w}" height="${Math.max(0.5, y(base) - y(base + v))}" rx="1.5" style="fill:${U.storeColor(c)}"/>`;
+        base += v;
+      });
+    }
     svg += '</g>';
     const dn = i + 1;
     if (dn === 1 || dn % 5 === 0 || dn === n) svg += `<text x="${L + i * bw + bw / 2}" y="${Hh - 6}" class="ax" text-anchor="middle">${dn}</text>`;
   });
   svg += '</svg>';
-  const legend = `<div class="hkey">${shown.length > 1 ? shown.map(c => `<span><i style="background:${U.storeColor(c)}"></i>${esc(c)}</span>`).join('') : ''}${net ? '<span class="mut">Revenue − all wage paid that day</span>' : ''}</div>`;
+  const legend = shown.length > 1 ? `<div class="hkey">${shown.map(c => `<span><i style="background:${U.storeColor(c)}"></i>${esc(c)}</span>`).join('')}</div>` : '';
   $('hBars').innerHTML = svg + legend;
 }
 
@@ -182,10 +185,11 @@ function renderPie(shown) {
   $('hExpLabel').textContent = H.wage ? 'Expense + Wage' : 'Expense';
   $('hExp').textContent = amt(H.wage ? expSum + wage : expSum);
   $('hExpSub').textContent = H.wage ? `Expense ${amt(expSum)} · Wage ${amt(wage)}` : `${exp.length} items`;
-  const net = (H.revSum || 0) - expSum - (H.wage ? wage : 0);
+  // 淨值一律扣掉薪資（勾選只影響圓餅圖和 Expense 小卡）
+  const net = (H.revSum || 0) - expSum - wage;
   $('hNet').textContent = (net < 0 ? '−' : '') + amt(Math.abs(net));
   $('hNet').classList.toggle('neg', net < 0);
-  $('hNetSub').textContent = H.wage ? 'Revenue − expense − wage' : 'Revenue − expense';
+  $('hNetSub').textContent = 'Revenue − expense − wage';
 
   if (!total) {
     $('hPie').innerHTML = '<p class="empty">No expense this month.</p>';
