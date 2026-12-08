@@ -1,6 +1,6 @@
 // ============ 營業額 ============
 // 上面一張卡片：Eftpos、Cash、各外送 → 送出營業額
-// 下面一張卡片：薪資，選一個人、填 Cash／EFT／Super／Annual，新增後列在下面（記在「發薪紀錄」）；選到已經記過的人就是更新
+// 下面一張卡片：薪資，選一個人、填 Cash／Transfer／Super／Annual，新增後列在下面（記在「發薪紀錄」）；選到已經記過的人就是更新
 (() => {
 const $ = id => document.getElementById(id);
 const { addDays, todayStr, toMin, hrs, money, esc } = U;
@@ -8,7 +8,7 @@ const REV = ['eftpos', 'cash', 'panda', 'pandaPay', 'uber', 'doordash'];
 let settings, bound = false, existRev = false, daySeq = 0, expSeq = 0, paySeq = 0;
 let filled = null;   // 營業額的填寫日期和填寫人 { at, by }
 let staff = [];      // 員工名單（排班頁設定的員工）
-const PAY_IN = [['payCash', 'Cash'], ['payTr', 'EFT'], ['paySuper', 'Super'], ['payAnnual', 'Annual']];
+const PAY_IN = [['payCash', 'Cash'], ['payTr', 'Transfer'], ['paySuper', 'Super'], ['payAnnual', 'Annual']];
 let payGroups = new Map(); // 這天這間店，每個人已經記的薪資
 let store = '';       // 目前在看哪間店（MC／QV）
 
@@ -249,7 +249,7 @@ function nowStamp() {
 
 // ---------- 當日材料支出 ----------
 const NEW_CAT = '__new__';
-const PAY_EN = { '現金': 'Cash', '刷卡': 'Card', '轉帳': 'EFT' }; // 試算表存中文，畫面顯示英文
+const PAY_EN = { '現金': 'Cash', '刷卡': 'Card', '轉帳': 'Transfer' }; // 試算表存中文，畫面顯示英文
 let cats = ['材料', '設備'], lastCat = '';
 
 function renderCats() {
@@ -353,7 +353,7 @@ function renderPay(r) {
   const payItems = (r && r.items) || [];
   const t = (r && r.totals) || {};
   $('payTotal').textContent = fmtAmt(t.total || 0);
-  // 同一個人合成一行：名字　Cash $500 / EFT $300　合計
+  // 同一個人合成一行：名字　Cash $500 / Transfer $300　合計
   const groups = U.groupPay(payItems);
   payGroups = new Map(groups.map(g => [g.staff, g]));
   // 四種方式各一欄，數字對齊；上面一列是欄名

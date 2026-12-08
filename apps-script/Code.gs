@@ -93,7 +93,7 @@ function doPost(e) {
 
     const action = data.action || 'add';
     if (action === 'admin.clear') return json(data.token === TOKEN ? adminClear(data) : { ok: false, error: '只有管理者可以清除資料' });
-    if (action === 'ping') return json({ ok: true, version: 18 });
+    if (action === 'ping') return json({ ok: true, version: 19 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
@@ -952,9 +952,9 @@ function appSetHidden(data) {
 
 const PAY_SHEET = '發薪紀錄';
 const PAY_HEADERS = ['日期', '員工', '方式', '金額', '店', '備註', '填寫人', '記錄時間', 'ID'];
-const PAY_METHODS = ['Cash', 'EFT', 'Super', 'Annual'];
-const PAY_DETAIL = { 'Cash': '現金薪資', 'EFT': '轉帳薪資', 'Super': 'Super', 'Annual': 'Annual' };
-const PAY_ALIAS = { '現金': 'Cash', '轉帳': 'EFT' }; // 舊的中文寫法
+const PAY_METHODS = ['Cash', 'Transfer', 'Super', 'Annual'];
+const PAY_DETAIL = { 'Cash': '現金薪資', 'Transfer': '轉帳薪資', 'Super': 'Super', 'Annual': 'Annual' };
+const PAY_ALIAS = { '現金': 'Cash', '轉帳': 'Transfer', 'EFT': 'Transfer' }; // 舊的寫法
 const payMethod = v => PAY_ALIAS[String(v)] || String(v);
 
 function getPaySheet(ss, create) {
@@ -1016,7 +1016,7 @@ function paySync(ss, date, store) {
   if (items.length || findDetail(ss, date, store)) upsertDetail(ss, date, store, fields);
 }
 
-// 一次送出一個人的多種方式：amounts = { Cash: 175, EFT: 0, Super: 20, Annual: 0 }，有填的各記一列
+// 一次送出一個人的多種方式：amounts = { Cash: 175, Transfer: 0, Super: 20, Annual: 0 }，有填的各記一列
 // replace：先刪掉這個人這天這間店原本的紀錄（更新），四格全 0 就等於刪除
 function payAdd(data) {
   const date = String(data.date || '');

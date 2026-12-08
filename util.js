@@ -79,7 +79,7 @@ const U = (() => {
   const storeColor = c => NAMED[String(c).toUpperCase()] || STORE_COLORS[Math.max(0, prefs.stores.indexOf(c)) % STORE_COLORS.length];
 
   // 薪資：同一個人合成一組（營業額頁的當天列表、薪資頁共用）
-  const PAY_METHODS = ['Cash', 'EFT', 'Super', 'Annual'];
+  const PAY_METHODS = ['Cash', 'Transfer', 'Super', 'Annual'];
   const amt = n => '$' + Number(n || 0).toLocaleString('en-AU', { maximumFractionDigits: 2 });
   const groupPay = (items, keyOf = x => x.staff) => {
     const map = new Map();
@@ -92,7 +92,7 @@ const U = (() => {
     });
     return [...map.values()];
   };
-  // 一行寫完：Cash $500 / EFT $300
+  // 一行寫完：Cash $500 / Transfer $300
   const payLine = g => PAY_METHODS.filter(m => g.by[m]).map(m => `${m} ${amt(g.by[m])}`).join(' / ');
 
   return { t12, storeLetter, storeColor, WD, PAY_METHODS, groupPay, payLine, amt, pad, ds, pd, addDays, todayStr, wd, toMin, toHM, hrs, money, esc,

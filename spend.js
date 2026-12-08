@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const { pad, todayStr, esc } = U;
 const P = { settings: null, month: null, mode: 'date', store: '', data: null, seq: 0, bound: false };
 const PAYS = ['現金', '刷卡', '轉帳'];
-const PAY_EN = { '現金': 'Cash', '刷卡': 'Card', '轉帳': 'EFT' }; // 試算表存中文，畫面顯示英文
+const PAY_EN = { '現金': 'Cash', '刷卡': 'Card', '轉帳': 'Transfer' }; // 試算表存中文，畫面顯示英文
 const payName = p => PAY_EN[p] || p;
 
 const fmtAmt = n => '$' + Number(n || 0).toLocaleString('en-AU', { maximumFractionDigits: 2 });

@@ -860,7 +860,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
   .dtable th, .dtable td { padding: 6px 4px; }
 }
 /* 營業額頁薪資列表：Cash／EFT／Super／Annual 各一欄對齊 */
-.paylist li[data-staff], .paylist li.phead { grid-template-columns: minmax(0, 1fr) repeat(4, 40px) 58px 22px; gap: 3px; }
+.paylist li[data-staff], .paylist li.phead { grid-template-columns: minmax(0, 1fr) 40px 46px 40px 42px 58px 22px; gap: 3px; }
 .paylist li.phead { display: grid; font-size: 10.5px; color: var(--muted); padding: 0 0 3px; border-top: 0; }
 .paylist li.phead span:not(:first-child) { text-align: right; }
 .paylist li.phead + li { border-top: 1px solid var(--line); }
