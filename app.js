@@ -72,7 +72,8 @@ const App = (() => {
     TABS.forEach(k => ($(k).hidden = k !== t));
     placeTabs(t === 'sched');
     $('pop').hidden = true;
-    if (t === 'rev') Rev.shown();
+    if (t === 'home') Home.shown(settings);
+    else if (t === 'rev') Rev.shown();
     else if (t === 'spend') Spend.shown(settings);
     else if (t === 'wages') Wages.shown(settings);
     else if (t === 'loan') Loan.shown(settings);

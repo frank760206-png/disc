@@ -81,10 +81,32 @@
   </section>
 
   <!-- 首頁、租屋、房貸：內容待定 -->
-  <section id="home" class="stub" hidden>
-    <h1>Home</h1>
-    <p>Overview coming soon.</p>
-    
+  <section id="home" class="home" hidden>
+    <div class="homewrap">
+      <header class="mhead">
+        <div class="mnav">
+          <button type="button" id="hPrev" class="icon" title="Previous month" aria-label="Previous month">‹</button>
+          <b id="hRange"></b>
+          <button type="button" id="hNext" class="icon" title="Next month" aria-label="Next month">›</button>
+          <button type="button" id="hThis" class="ghost" hidden>Now</button>
+        </div>
+        <div class="seg small" id="hStore"></div>
+      </header>
+      <div class="hstats">
+        <div class="lstat"><span>Revenue</span><strong id="hRev">…</strong><small id="hRevSub"></small></div>
+        <div class="lstat"><span id="hExpLabel">Expense</span><strong id="hExp">…</strong><small id="hExpSub"></small></div>
+        <div class="lstat"><span>Net</span><strong id="hNet">…</strong><small id="hNetSub"></small></div>
+      </div>
+      <section class="hcard">
+        <h2>Daily revenue</h2>
+        <div id="hBars"></div>
+      </section>
+      <section class="hcard">
+        <header class="hcardhead"><h2>Expense by category</h2><label class="chk"><input type="checkbox" id="hWage">Include wage</label></header>
+        <div class="hpiewrap"><div id="hPie"></div><ul id="hLegend" class="hlegend"></ul></div>
+      </section>
+      <div id="hMsg" class="msg" hidden></div>
+    </div>
   </section>
   <section id="rent" class="stub" hidden>
     <h1>Rent</h1>
@@ -376,6 +398,7 @@
   <script src="months.js?v=9"></script>
   <script src="spend.js?v=8"></script>
   <script src="wages.js?v=2"></script>
+  <script src="home.js?v=1"></script>
   <script src="loan.js?v=7"></script>
   <script src="schedule.js?v=6"></script>
   <script src="app.js?v=8"></script>

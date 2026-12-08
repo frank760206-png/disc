@@ -458,5 +458,11 @@ async function delPay(id, btn) {
   }
 }
 
-window.Rev = { start, shown, refresh };
+// 從 Home 的長條圖點某一天：切到那間店、那一天
+function goto(d, st) {
+  if (st && stores().includes(st) && st !== store) { store = st; chrome.storage.local.set({ revStore: store }); renderStores(); }
+  setDate(d);
+}
+
+window.Rev = { start, shown, refresh, goto };
 })();
