@@ -89,7 +89,7 @@ function doPost(e) {
 
     const action = data.action || 'add';
     if (action === 'admin.clear') return json(data.token === TOKEN ? adminClear(data) : { ok: false, error: '只有管理者可以清除資料' });
-    if (action === 'ping') return json({ ok: true, version: 15 });
+    if (action === 'ping') return json({ ok: true, version: 16 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
@@ -102,6 +102,10 @@ function doPost(e) {
     if (action === 'expense.delete') return json(expenseDelete(data));
     if (action === 'expense.range') return json(expenseRange(data));
     if (action === 'expense.addCat') return json(expenseAddCat(data));
+    if (action === 'pay.list') return json(payList(data));
+    if (action === 'pay.add') return json(payAdd(data));
+    if (action === 'pay.delete') return json(payDelete(data));
+    if (action === 'pay.range') return json(payRange(data));
     if (action === 'loan.get') return json(loanGet());
     if (action === 'loan.pay') return json(loanPay(data));
     if (action === 'loan.undo') return json(loanUndo(data));
@@ -921,6 +925,106 @@ function expenseDelete(data) {
   if (!hit) throw new Error('找不到這筆支出，可能已經刪掉了');
   sheet.deleteRow(hit.row);
   return expenseList({ date: hit.date });
+}
+
+// ===================== 發薪紀錄 =====================
+// 一筆一列：哪天、發給誰、現金／轉帳／Super／Annual、多少、哪間店。
+// 每次新增或刪除後，把這天這間店的現金合計寫回月份表的 Wage 欄，明細也同步各方式的合計。
+
+const PAY_SHEET = '發薪紀錄';
+const PAY_HEADERS = ['日期', '員工', '方式', '金額', '店', '備註', '填寫人', '記錄時間', 'ID'];
+const PAY_METHODS = ['現金', '轉帳', 'Super', 'Annual'];
+const PAY_DETAIL = { '現金': '現金薪資', '轉帳': '轉帳薪資', 'Super': 'Super', 'Annual': 'Annual' };
+
+function getPaySheet(ss, create) {
+  const s = ss.getSheetByName(PAY_SHEET);
+  if (s || !create) return s;
+  const sh = getTableSheet(ss, PAY_SHEET, PAY_HEADERS, [1, 9]);
+  sh.setColumnWidth(6, 180);
+  return sh;
+}
+
+function payRows(sheet) {
+  return readRows(sheet, PAY_HEADERS.length).map((r, i) => ({
+    row: i + 2, date: fmtDate(r[0]), staff: String(r[1]), method: String(r[2]), amount: toNum(r[3]),
+    store: storeName(r[4]), note: String(r[5] || ''), by: String(r[6] || ''), id: String(r[8])
+  })).filter(x => x.date && x.id);
+}
+
+const payTotals = items => {
+  const t = { total: 0 };
+  PAY_METHODS.forEach(m => (t[m] = 0));
+  items.forEach(x => { t[x.method] = (t[x.method] || 0) + x.amount; t.total += x.amount; });
+  return t;
+};
+
+// 某一天某間店的發薪紀錄
+function payList(data) {
+  const date = String(data.date || '');
+  parseDay(date);
+  const store = storeName(data.store);
+  const sheet = getPaySheet(SpreadsheetApp.getActiveSpreadsheet(), false);
+  const items = sheet ? payRows(sheet).filter(x => x.date === date && x.store === store).map(({ row, ...x }) => x) : [];
+  return { ok: true, items, totals: payTotals(items) };
+}
+
+// 一段期間（之後的人員／月份統計用）
+function payRange(data) {
+  const from = String(data.from || ''), to = String(data.to || '');
+  parseDay(from); parseDay(to);
+  const sheet = getPaySheet(SpreadsheetApp.getActiveSpreadsheet(), false);
+  let items = sheet ? payRows(sheet).filter(x => x.date >= from && x.date <= to).map(({ row, ...x }) => x) : [];
+  if (data.store) items = items.filter(x => x.store === storeName(data.store));
+  if (data.staff) items = items.filter(x => x.staff === String(data.staff));
+  items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return { ok: true, items, totals: payTotals(items) };
+}
+
+// 把這天這間店的合計寫回月份表 Wage 欄（現金）和營業額明細
+function paySync(ss, date, store) {
+  const items = payList({ date, store }).items;
+  const t = payTotals(items);
+  const sheet = storeSheet(ss, store, true);
+  if (!sheet) return;
+  const { pos } = dayCell(ss, sheet, date, parseDay(date));
+  sheet.getRange(pos.row, pos.col + 4).setValue(t['現金'] || '');
+  const fields = {};
+  PAY_METHODS.forEach(m => (fields[PAY_DETAIL[m]] = t[m] || ''));
+  if (items.length || findDetail(ss, date, store)) upsertDetail(ss, date, store, fields);
+}
+
+function payAdd(data) {
+  const date = String(data.date || '');
+  parseDay(date);
+  const staff = String(data.staff || '').trim().slice(0, 30); // data.name 是填寫人，不能用
+  const amount = Number(data.amount);
+  const method = PAY_METHODS.indexOf(data.method) >= 0 ? data.method : '現金';
+  if (!staff) throw new Error('請選員工');
+  if (!isFinite(amount) || amount <= 0) throw new Error('金額要大於 0');
+  const store = storeName(data.store);
+  const note = String(data.note || '').trim().slice(0, 80);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = getPaySheet(ss, true);
+  const id = Utilities.getUuid().slice(0, 8);
+  const by = String(data.name || '');
+  sheet.appendRow([date, safe(staff), method, Math.round(amount * 100) / 100, store, safe(note), safe(by), new Date(), id]);
+  paySync(ss, date, store);
+  getLogSheet(ss).appendRow([new Date(), safe(by), date, `新增薪資（${store}）`, '', '', '', method === '現金' ? amount : '', '',
+    PAY_SHEET, '', `${safe(staff)} ${method} ${amount}${note ? '｜' + safe(note) : ''}`, '']);
+  return payList({ date, store });
+}
+
+function payDelete(data) {
+  const id = String(data.id || '');
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = getPaySheet(ss, false);
+  const hit = sheet && payRows(sheet).find(x => x.id === id);
+  if (!hit) throw new Error('找不到這筆薪資，可能已經刪掉了');
+  sheet.deleteRow(hit.row);
+  paySync(ss, hit.date, hit.store);
+  getLogSheet(ss).appendRow([new Date(), safe(String(data.name || '')), hit.date, `刪除薪資（${hit.store}）`, '', '', '', '', '',
+    PAY_SHEET, '', `${hit.staff} ${hit.method} ${hit.amount}`, '']);
+  return payList({ date: hit.date, store: hit.store });
 }
 
 // ===================== 房貸（澳洲借款） =====================

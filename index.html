@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="icons/icon180.png">
   <link rel="icon" href="icons/icon192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="sidepanel.css?v=13">
+  <link rel="stylesheet" href="sidepanel.css?v=14">
   <link rel="stylesheet" href="mobile.css?v=4">
 </head>
 <body>
@@ -181,17 +181,19 @@
         <div id="revMsg" class="msg" hidden></div>
       </div>
 
-      <div class="sechead"><h2>薪資</h2><span class="hint" id="wageWho"></span></div>
-      <div class="revbox wagebox">
-        <div class="row2 inline">
-          <div class="inl"><label for="wage">現金</label><input id="wage" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
-          <div class="inl"><label for="wageTr">轉帳</label><input id="wageTr" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
-          <div class="inl"><label for="wageSuper">Super</label><input id="wageSuper" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
-          <div class="inl"><label for="wageAnnual">Annual</label><input id="wageAnnual" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+      <div class="sechead"><h2>薪資</h2><b id="payTotal">$0</b></div>
+      <div class="revbox expbox paybox" id="payBox">
+        <div id="payHours" class="payhours"></div>
+        <div class="expadd">
+          <select id="payStaff" aria-label="員工"></select>
+          <select id="payMethod" aria-label="方式"><option>現金</option><option>轉帳</option><option>Super</option><option>Annual</option></select>
+          <input id="payAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="金額" aria-label="薪資金額">
+          <input id="payNote" type="text" maxlength="80" placeholder="備註（選填）" aria-label="薪資備註">
         </div>
-        <div id="wageCheck" class="wagecheck" hidden></div>
-        <button id="wageSubmit" class="primary wide" type="button">送出薪資</button>
-        <div id="wageMsg" class="msg" hidden></div>
+        <button type="button" id="payAdd" class="primary wide" title="新增這筆薪資">新增</button>
+        <div id="payMsg" class="msg" hidden></div>
+        <ul id="payList" class="explist paylist"></ul>
+        <div id="paySum" class="paysum" hidden></div>
       </div>
 
       <div class="sechead"><h2>支出</h2><b id="expTotal">$0</b></div>
@@ -331,11 +333,11 @@
   <script src="chrome-shim.js"></script>
   <script src="util.js?v=8"></script>
   <script src="api.js"></script>
-  <script src="revenue.js?v=11"></script>
+  <script src="revenue.js?v=12"></script>
   <script src="months.js?v=8"></script>
   <script src="spend.js?v=6"></script>
   <script src="loan.js?v=6"></script>
-  <script src="schedule.js?v=4"></script>
+  <script src="schedule.js?v=5"></script>
   <script src="app.js?v=6"></script>
 </body>
 </html>

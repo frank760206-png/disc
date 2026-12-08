@@ -51,29 +51,16 @@ const num = v => (v === '' || v == null || isNaN(Number(v)) ? '' : Number(v));
 const normStaff = (p, i) => {
   const o = {
     name: p.name, color: p.color || '',
-    rateCash: num(p.rateCash), rateTransfer: num(p.rateTransfer),
     store: p.store || '', defLen: num(p.defLen), note: p.note || ''
   };
   // 上一版的「預設時間」改成「預設時數」
   if (o.defLen === '' && p.defStart && p.defEnd && toMin(p.defEnd) > toMin(p.defStart)) o.defLen = (toMin(p.defEnd) - toMin(p.defStart)) / 60;
-  // 上一版的格式：一個時薪＋付款方式
-  if (p.rate !== undefined && p.rateCash === undefined && p.rateTransfer === undefined) {
-    if (p.pay === '轉帳') o.rateTransfer = num(p.rate); else o.rateCash = num(p.rate);
-  }
   return o;
 };
 const withIds = list => (list || []).map(s => ({ id: 's' + S.seq++, date: s.date, name: s.name, start: s.start, end: s.end, note: s.note || '', store: s.store || '' }));
 const plainShifts = () => S.shifts.map(({ date, name, start, end, note, store }) => ({ date, name, start, end, note, store }));
 const minutesOf = (name, date) => S.shifts.filter(s => s.name === name && (!date || s.date === date)).reduce((a, s) => a + dur(s), 0);
 const isOff = (name, date) => S.offs.some(o => o.name === name && o.date === date);
-// 薪資：現金、轉帳兩欄可以都填（拆開付）
-function wageOf(name, min) {
-  const p = person(name) || {};
-  if (p.rateCash === '' && p.rateTransfer === '') return null;
-  const cash = p.rateCash ? Math.round(min / 60 * p.rateCash) : 0;
-  const tr = p.rateTransfer ? Math.round(min / 60 * p.rateTransfer) : 0;
-  return { cash, tr, total: cash + tr };
-}
 const visible = s => !S.hidden.has(s.name) && (S.storeFilter === 'all' || s.store === S.storeFilter);
 const prefsForServer = () => ({ startDay: U.prefs.startDay, stores: U.prefs.stores, storeShort: U.prefs.storeShort });
 const defaultStore = p => (p && U.prefs.stores.includes(p.store) ? p.store : S.storeFilter !== 'all' ? S.storeFilter : U.prefs.stores[0]);
@@ -92,7 +79,7 @@ async function start(settings) {
   S.storeFilter = pref.storeFilter || 'all';
   S.colWs = pref.colWs || {};
   S.footH = pref.footH || 132;
-  S.footMode = pref.footMode === '$' ? '$' : 'h';
+  S.footMode = 'h';
   applyFootH();
   S.poolW = pref.poolW || 176;
   applyPoolW();
@@ -307,7 +294,6 @@ function renderStaff() {
   const days = weekDays();
   box.innerHTML = S.staff.map(p => {
     const m = minutesOf(p.name);
-    const w = wageOf(p.name, m);
     const over = m > WEEK_LIMIT;
     const hid = S.hidden.has(p.name);
     let second;
@@ -321,13 +307,13 @@ function renderStaff() {
         return `<span class="${st}" data-wkday="${d}" title="${tip}">${wd(d)}</span>`;
       }).join('')}</div>`;
     } else {
-      second = `<div class="cs"><span class="h">${hrs(m)}h</span> · ${w ? `<span>$${money(w.total)}</span>` : '<i>未填時薪</i>'}</div>`;
+      second = `<div class="cs"><span class="h">這週 ${hrs(m)}h</span></div>`;
     }
     return `<div class="card${over ? ' over' : ''}${hid ? ' hid' : ''}${S.focus === p.name ? ' focus' : ''}" data-name="${esc(p.name)}" style="--c:${staffColor(p)}"
-      title="${esc(p.name)}：這週 ${hrs(m)} 小時${w ? '，$' + money(w.total) : ''}${p.note ? '\n備註：' + esc(p.note) : ''}\n拖到行事曆上排班，點一下編輯">
+      title="${esc(p.name)}：這週 ${hrs(m)} 小時${p.note ? '\n備註：' + esc(p.note) : ''}\n拖到行事曆上排班，點一下編輯">
       <button class="eye" data-eye="${esc(p.name)}" title="${hid ? '在行事曆顯示' : '在行事曆隱藏'}" aria-label="${hid ? '顯示' : '隱藏'}">${hid ? EYE_OFF : EYE}</button>
       <div class="cn"><span class="nm">${esc(p.name)}</span>${storeBadge(p.store, true)}</div>
-      <button class="cmode" title="切換：${S.cardMode === 'days' ? '看時數薪資' : '看上班日'}" aria-label="切換顯示">${S.cardMode === 'days' ? '$' : '週'}</button>
+      <button class="cmode" title="切換：${S.cardMode === 'days' ? '看時數' : '看上班日'}" aria-label="切換顯示">${S.cardMode === 'days' ? 'h' : '週'}</button>
       ${second}
       ${p.note ? `<div class="cnote">${esc(p.note)}</div>` : ''}
     </div>`;
@@ -376,8 +362,8 @@ function hasConflict(s) {
     toMin(o.start) < toMin(s.end) && toMin(s.start) < toMin(o.end));
 }
 
-function footVal(min, pay) {
-  return S.footMode === '$' ? (pay == null ? '—' : '$' + money(pay)) : hrs(min) + 'h';
+function footVal(min) {
+  return hrs(min) + 'h';
 }
 
 // ---------- 匯出 PDF（給員工看的班表，不含合計）----------
@@ -404,28 +390,24 @@ function dayFoot(d) {
   const list = S.shifts.filter(s => s.date === d);
   // 店：MC、QV 固定都列出來，沒有就是 0
   const per = {};
-  U.prefs.stores.forEach(k => (per[k] = { min: 0, pay: 0 }));
-  let tMin = 0, tPay = 0, missing = false;
+  U.prefs.stores.forEach(k => (per[k] = { min: 0 }));
+  let tMin = 0;
   list.forEach(s => {
     const k = s.store || '未分店';
-    const w = wageOf(s.name, dur(s));
-    per[k] = per[k] || { min: 0, pay: 0 };
+    per[k] = per[k] || { min: 0 };
     per[k].min += dur(s);
-    per[k].pay += w ? w.total : 0;
   });
   const storeRows = Object.keys(per).map(k =>
-    `<div class="fr fs"><span class="fn">${U.prefs.stores.includes(k) ? storeBadge(k) : '未分店'}</span><span class="fv">${footVal(per[k].min, per[k].pay)}</span></div>`).join('');
+    `<div class="fr fs"><span class="fn">${U.prefs.stores.includes(k) ? storeBadge(k) : '未分店'}</span><span class="fv">${footVal(per[k].min)}</span></div>`).join('');
 
   const names = [...new Set(list.map(s => s.name))]
     .sort((a, b) => S.staff.findIndex(p => p.name === a) - S.staff.findIndex(p => p.name === b));
   const rows = names.map(n => {
-    const m = minutesOf(n, d), w = wageOf(n, m);
+    const m = minutesOf(n, d);
     tMin += m;
-    if (!w) missing = true; else tPay += w.total;
-    const tip = `${n}：${hrs(m)} 小時` + (w ? `，$${money(w.total)}${w.cash && w.tr ? `（現金 $${money(w.cash)}、轉帳 $${money(w.tr)}）` : ''}` : '，未填時薪');
-    return `<div class="fr${S.hidden.has(n) ? ' hid' : ''}" title="${esc(tip)}"><span class="fn">${esc(n)}</span><span class="fv">${footVal(m, w ? w.total : null)}</span></div>`;
+    return `<div class="fr${S.hidden.has(n) ? ' hid' : ''}" title="${esc(`${n}：${hrs(m)} 小時`)}"><span class="fn">${esc(n)}</span><span class="fv">${footVal(m)}</span></div>`;
   }).join('');
-  const total = `<div class="fr ftot" title="${missing ? '有人沒填時薪，沒算進薪資' : ''}"><span class="fn">合計</span><span class="fv">${footVal(tMin, tPay)}${S.footMode === '$' && missing ? '*' : ''}</span></div>`;
+  const total = `<div class="fr ftot"><span class="fn">合計</span><span class="fv">${footVal(tMin)}</span></div>`;
   return `<div class="fsum top">${storeRows}${total}</div>${rows}`;
 }
 
@@ -487,10 +469,7 @@ function renderGrid() {
   }).join('');
 
   $('gridBody').innerHTML = gutter + colsHtml;
-  $('gridFoot').innerHTML = `<div class="foot gfoot"><b>合計</b>
-      <div class="seg small footmode" title="切換顯示時數或薪資">
-        <button data-fm="h" class="${S.footMode === 'h' ? 'on' : ''}">時</button><button data-fm="$" class="${S.footMode === '$' ? 'on' : ''}">$</button>
-      </div></div>` + cols.map(d => `<div class="foot" data-date="${d}">${dayFoot(d)}</div>`).join('');
+  $('gridFoot').innerHTML = `<div class="foot gfoot"><b>合計</b></div>` + cols.map(d => `<div class="foot" data-date="${d}">${dayFoot(d)}</div>`).join('');
   $('footScroll').scrollLeft = $('gridScroll').scrollLeft;
   const sc = $('gridScroll');
   if (!S.scrolled && sc.clientHeight) {
@@ -816,9 +795,8 @@ function updatePopSum(s) {
   const el = $('popSum');
   if (!el) return;
   const day = minutesOf(s.name, s.date);
-  const w = wageOf(s.name, dur(s));
   el.className = 'sum' + (day > DAY_LIMIT || hasConflict(s) ? ' warn' : '');
-  el.textContent = `${hrs(dur(s))} 小時${w ? '，$' + money(w.total) : ''}` +
+  el.textContent = `${hrs(dur(s))} 小時` +
     (day !== dur(s) ? `；${s.name}這天共 ${hrs(day)} 小時` : '') +
     (day > DAY_LIMIT ? '（超過 8 小時）' : '') +
     (hasConflict(s) ? '，和同一人的另一個班重疊' : '');
@@ -841,11 +819,6 @@ function openStaffPop(name, anchor) {
     <div class="sum" id="staffSum"></div>
     <label>姓名</label>
     <input data-f="rename" maxlength="20" value="${esc(name)}">
-    <label>時薪 <span class="hint">兩欄都填＝拆開付</span></label>
-    <div class="two3">
-      <div class="pre"><span>現金</span><input data-f="rateCash" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${p.rateCash}"></div>
-      <div class="pre"><span>轉帳</span><input data-f="rateTransfer" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="${p.rateTransfer}"></div>
-    </div>
     <label>預設店</label>
     ${storeSeg(p.store, 'data-pstore')}
     <label>預設時數 <span class="hint">拖進行事曆時的班長度</span></label>
@@ -869,11 +842,9 @@ function updateStaffSum(p) {
   const el = $('staffSum');
   if (!el) return;
   const m = minutesOf(p.name);
-  const w = wageOf(p.name, m);
   const days = new Set(S.shifts.filter(s => s.name === p.name).map(s => s.date)).size;
   el.className = 'sum' + (m > WEEK_LIMIT ? ' warn' : '');
   el.textContent = `這週 ${days} 天、${hrs(m)} 小時` +
-    (w ? `、$${money(w.total)}${w.cash && w.tr ? `（現金 $${money(w.cash)}＋轉帳 $${money(w.tr)}）` : ''}` : '、未填時薪') +
     (m > WEEK_LIMIT ? '（超過 40 小時）' : '');
 }
 
@@ -882,12 +853,7 @@ function onPopInput(e) {
   const f = e.target.dataset.f;
   if (pop.dataset.kind !== 'staff') return;
   const p = person(pop.dataset.name);
-  if (f === 'rateCash' || f === 'rateTransfer') {
-    const v = e.target.value.trim();
-    p[f] = v === '' || isNaN(Number(v)) || Number(v) < 0 ? '' : Number(v);
-    updateStaffSum(p);
-    changed();
-  } else if (f === 'custom') {
+  if (f === 'custom') {
     setColor(p, e.target.value);
   }
 }
@@ -903,7 +869,7 @@ function setColor(p, c) {
 function onPopChange(e) {
   const pop = $('pop');
   const f = e.target.dataset.f;
-  if (!f || f === 'rateCash' || f === 'rateTransfer' || f === 'custom') return;
+  if (!f || f === 'custom') return;
   if (pop.dataset.kind === 'shift') {
     const s = S.shifts.find(x => x.id === pop.dataset.id);
     if (!s) return;
@@ -1085,8 +1051,7 @@ function scheduleText() {
   const totals = S.staff.map(p => [p, minutesOf(p.name)]).filter(x => x[1]);
   if (totals.length) {
     out += '\n本週工時：' + totals.map(([p, m]) => {
-      const w = wageOf(p.name, m);
-      return `${p.name} ${hrs(m)}h${w ? ' $' + money(w.total) : ''}`;
+      return `${p.name} ${hrs(m)}h`;
     }).join('、');
   }
   return out;
@@ -1197,13 +1162,6 @@ function bindUI() {
   };
   $('footSplit').ondblclick = () => { S.footH = 132; applyFootH(); chrome.storage.local.set({ footH: 132 }); };
   $('gridScroll').addEventListener('scroll', () => { $('footScroll').scrollLeft = $('gridScroll').scrollLeft; });
-  $('gridFoot').onclick = e => {
-    const b = e.target.closest('[data-fm]');
-    if (!b) return;
-    S.footMode = b.dataset.fm;
-    chrome.storage.local.set({ footMode: S.footMode });
-    renderGrid();
-  };
   $('poolSplit').ondblclick = () => { S.poolW = 176; applyPoolW(); chrome.storage.local.set({ poolW: 176 }); render(); };
   $('addStaff').onsubmit = e => {
     e.preventDefault();

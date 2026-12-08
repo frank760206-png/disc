@@ -774,3 +774,17 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 /* 員工顏色選單的「依店」 */
 .palette .bystore { grid-column: span 2; justify-self: stretch; width: auto; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--fg); }
 .palette .bystore.on { border-color: var(--accent); color: var(--accent); }
+/* ---------- 薪資：一筆一筆記（發薪紀錄）---------- */
+.payhours { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 12px; }
+.payhours .muted { margin-right: 2px; }
+.payhours button { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--fg); }
+.payhours button b { font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.payhours button:hover { border-color: var(--accent); }
+.payhours button.paid { border-color: var(--ok); }
+.payhours button.paid::before { content: '✓ '; color: var(--ok); }
+.paylist .n small { display: block; font-size: 11px; color: var(--muted); }
+.paylist .pm[data-m="現金"] { color: var(--ok); border-color: currentColor; }
+.paylist .pm[data-m="轉帳"] { color: var(--accent); border-color: currentColor; }
+.paysum { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 4px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; }
+.paysum b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.paysum i { font-style: normal; }
