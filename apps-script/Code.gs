@@ -80,16 +80,20 @@ function doGet() {
   return ContentService.createTextOutput('營業額記錄服務運作中');
 }
 
+// 只讀資料的動作不用排隊；會寫入試算表的動作才要鎖，避免兩個人同時寫亂掉
+const READ_ONLY = ['ping', 'get', 'revenue.range', 'schedule.get', 'expense.list', 'expense.range', 'pay.list', 'pay.range', 'app.get', 'recent'];
+
 function doPost(e) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  let data;
+  try { data = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json({ ok: false, error: 'Bad request' }); }
+  const lock = READ_ONLY.indexOf(data.action) >= 0 ? null : LockService.getScriptLock();
+  if (lock && !lock.tryLock(30000)) return json({ ok: false, error: 'Busy, please try again' });
   try {
-    const data = JSON.parse(e.postData.contents || '{}');
     if (!checkLogin(data)) return json({ ok: false, error: '姓名或密碼錯誤，請檢查設定' });
 
     const action = data.action || 'add';
     if (action === 'admin.clear') return json(data.token === TOKEN ? adminClear(data) : { ok: false, error: '只有管理者可以清除資料' });
-    if (action === 'ping') return json({ ok: true, version: 17 });
+    if (action === 'ping') return json({ ok: true, version: 18 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
@@ -117,7 +121,7 @@ function doPost(e) {
   } catch (err) {
     return json({ ok: false, error: String(err && err.message || err) });
   } finally {
-    lock.releaseLock();
+    if (lock) lock.releaseLock();
   }
 }
 
