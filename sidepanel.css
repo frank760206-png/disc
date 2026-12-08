@@ -917,3 +917,6 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
   .hpiewrap { grid-template-columns: 1fr; }
   .hpie { max-width: 170px; margin: 0 auto; }
 }
+.hchart .grid.zero { stroke: var(--line-strong); }
+.hchart rect.neg { opacity: .55; }
+.hkey .mut { color: var(--muted); margin-right: auto; }
