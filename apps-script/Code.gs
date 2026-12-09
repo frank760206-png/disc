@@ -81,7 +81,7 @@ function doGet() {
 }
 
 // 只讀資料的動作不用排隊；會寫入試算表的動作才要鎖，避免兩個人同時寫亂掉
-const READ_ONLY = ['ping', 'get', 'revenue.range', 'schedule.get', 'expense.list', 'expense.range', 'pay.list', 'pay.range', 'app.get', 'recent', 'item.list'];
+const READ_ONLY = ['ping', 'get', 'revenue.range', 'schedule.get', 'expense.list', 'expense.range', 'pay.list', 'pay.range', 'app.get', 'recent', 'item.list', 'rent.get'];
 
 function doPost(e) {
   let data;
