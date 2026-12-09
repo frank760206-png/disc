@@ -345,7 +345,13 @@ async function addExpense() {
     if (d === $('date').value) renderExpenses(r);
     // 記住這次的單價，下次同一品項就帶這個價錢
     const it = itemsList.find(x => x.name === item);
-    if (it) it.last = price;
+    if (it) {
+      it.last = price;
+      if (!it.cat || it.fromHistory) it.cat = cat; // 沒有固定大類的品項：記住這次的分類
+    } else {
+      // 自己打字新增的品項：之後打字也找得到，分類、單價都帶這次的
+      itemsList.push({ name: item, cat, price: '', last: price, fromHistory: true });
+    }
     $('expItem').value = ''; $('expPrice').value = ''; $('expQty').value = '1'; $('expNote').value = '';
     expMsg('ok', `Added ${item}${qty !== 1 ? ` ${qty} × ${fmt2(price)}` : ''} = ${fmt2(amount)}`);
     $('expItem').focus();

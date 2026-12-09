@@ -1049,15 +1049,32 @@ function itemList() {
     const c = String(r[1] || '').trim();
     items.push({ name, cat: CAT_RENAME[c] || c, price: isFinite(p) ? p : '' });
   });
-  // 上次單價：支出裡同一品項、有填單價的最新一筆（日期最新，同一天看記錄時間）
-  const last = {};
+  // 從支出紀錄找每個品項上次的單價、上次的分類（日期最新，同一天看記錄時間）
+  const newer = (x, cur) => !cur || x.date > cur.date || (x.date === cur.date && x.at >= cur.at);
+  const lastPrice = {}, lastCat = {};
   const ex = getExpenseSheet(ss, false);
   if (ex) expenseRows(ex).forEach(x => {
-    if (x.price === '' || !x.item) return;
-    const k = x.item, cur = last[k];
-    if (!cur || x.date > cur.date || (x.date === cur.date && x.at >= cur.at)) last[k] = { price: x.price, date: x.date };
+    const k = String(x.item || '').trim();
+    if (!k) return;
+    if (x.price !== '' && newer(x, lastPrice[k])) lastPrice[k] = { price: x.price, date: x.date, at: x.at };
+    if (x.cat && newer(x, lastCat[k])) lastCat[k] = { cat: x.cat, date: x.date, at: x.at };
   });
-  items.forEach(x => { if (last[x.name]) { x.last = last[x.name].price; x.lastDate = last[x.name].date; } });
+  items.forEach(x => {
+    if (lastPrice[x.name]) { x.last = lastPrice[x.name].price; x.lastDate = lastPrice[x.name].date; }
+    if (!x.cat && lastCat[x.name]) x.cat = lastCat[x.name].cat; // 品項分頁沒填大類：用上次記帳的分類
+  });
+  // 不在「品項」分頁、但記過帳的品項也列進來（自己打字新增的），最近記過的排前面
+  const extra = Object.keys(lastCat).concat(Object.keys(lastPrice))
+    .filter((k, i, a) => a.indexOf(k) === i && !items.some(x => x.name === k))
+    .map(k => {
+      const p = lastPrice[k], c = lastCat[k];
+      const o = { name: k, cat: c ? c.cat : '', price: '', fromHistory: true };
+      if (p) { o.last = p.price; o.lastDate = p.date; }
+      o._d = [p && p.date, c && c.date].filter(Boolean).sort().pop() || '';
+      return o;
+    })
+    .sort((a, b) => (a._d < b._d ? 1 : a._d > b._d ? -1 : 0));
+  extra.forEach(o => { delete o._d; items.push(o); });
   const cats = expenseCats().slice();
   items.forEach(x => { if (x.cat && cats.indexOf(x.cat) < 0) cats.push(x.cat); });
   return { ok: true, items, cats, shops: shopList() };
