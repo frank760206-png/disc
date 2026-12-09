@@ -81,7 +81,7 @@ function doGet() {
 }
 
 // 只讀資料的動作不用排隊；會寫入試算表的動作才要鎖，避免兩個人同時寫亂掉
-const READ_ONLY = ['ping', 'get', 'revenue.range', 'schedule.get', 'expense.list', 'expense.range', 'pay.list', 'pay.range', 'app.get', 'recent'];
+const READ_ONLY = ['ping', 'get', 'revenue.range', 'schedule.get', 'expense.list', 'expense.range', 'pay.list', 'pay.range', 'app.get', 'recent', 'item.list'];
 
 function doPost(e) {
   let data;
@@ -93,7 +93,7 @@ function doPost(e) {
 
     const action = data.action || 'add';
     if (action === 'admin.clear') return json(data.token === TOKEN ? adminClear(data) : { ok: false, error: '只有管理者可以清除資料' });
-    if (action === 'ping') return json({ ok: true, version: 20 });
+    if (action === 'ping') return json({ ok: true, version: 21 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
@@ -103,6 +103,8 @@ function doPost(e) {
     if (action === 'schedule.render') return json(scheduleRender(data));
     if (action === 'expense.list') return json(expenseList(data));
     if (action === 'expense.add') return json(expenseAdd(data));
+    if (action === 'item.list') return json(itemList());
+    if (action === 'expense.addMany') return json(expenseAddMany(data));
     if (action === 'expense.delete') return json(expenseDelete(data));
     if (action === 'expense.range') return json(expenseRange(data));
     if (action === 'expense.addCat') return json(expenseAddCat(data));
@@ -843,7 +845,8 @@ function col(n) {
 // ===================== 材料支出 =====================
 
 const EXPENSE_SHEET = '支出';
-const EXPENSE_HEADERS = ['日期', '項目', '金額', '付款方式', '填寫人', '記錄時間', 'ID', '分類', '店'];
+// 前 9 欄是原本的格式；後 4 欄是超市快選加的（店家、單價、數量、備註），舊資料留空
+const EXPENSE_HEADERS = ['日期', '項目', '金額', '付款方式', '填寫人', '記錄時間', 'ID', '分類', '店', '店家', '單價', '數量', '備註'];
 const EXPENSE_CATS = ['Ingredients', 'Equipment']; // 預設分類，使用者可以再新增
 const CAT_SHEET = '支出分類'; // 一列一個分類，App 的下拉選單照這裡的順序
 const CAT_RENAME = { '材料': 'Ingredients', '設備': 'Equipment' }; // 搬到試算表時順便改成英文
@@ -854,6 +857,10 @@ function getExpenseSheet(ss, create) {
     // 舊版的支出分頁補上「分類」欄
     if (s.getRange(1, 8).getValue() === '') s.getRange(1, 8).setValue('分類').setFontWeight('bold');
     if (s.getRange(1, 9).getValue() === '') s.getRange(1, 9).setValue('店').setFontWeight('bold');
+    if (s.getMaxColumns() < 13) s.insertColumnsAfter(s.getMaxColumns(), 13 - s.getMaxColumns());
+    if (s.getRange(1, 10).getValue() === '') {
+      s.getRange(1, 10, 1, 4).setValues([['店家', '單價', '數量', '備註']]).setFontWeight('bold').setBackground('#eef2f7');
+    }
     return s;
   }
   if (!create) return null;
@@ -865,7 +872,9 @@ function getExpenseSheet(ss, create) {
 function expenseRows(sheet) {
   return readRows(sheet, EXPENSE_HEADERS.length).map((r, i) => ({
     row: i + 2, date: fmtDate(r[0]), item: String(r[1]), amount: toNum(r[2]),
-    pay: String(r[3]), name: String(r[4]), id: String(r[6]), cat: String(r[7] || ''), store: String(r[8] || '')
+    pay: String(r[3]), name: String(r[4]), id: String(r[6]), cat: String(r[7] || ''), store: String(r[8] || ''),
+    shop: String(r[9] || ''), price: r[10] === '' ? '' : toNum(r[10]), qty: r[11] === '' ? '' : toNum(r[11]), note: String(r[12] || ''),
+    at: r[5] instanceof Date ? r[5].getTime() : 0
   }));
 }
 
@@ -959,6 +968,83 @@ function expenseAdd(data) {
   const store = String(data.store || '').trim().slice(0, 20); // 空白＝共用
   sheet.appendRow([date, safe(item), amount, pay, safe(String(data.name || '')), new Date(), id, safe(cat), safe(store)]);
   return expenseList({ date });
+}
+
+// ===================== 超市快選：品項清單、一張收據一次送出 =====================
+const ITEM_SHEET = '品項';
+const ITEM_HEADERS = ['品項名稱', '大類', '預設單價'];
+const ITEM_SEED = [
+  ['Milk 2L', '食材', 3.1], ['Milk 3L', '食材', 4.5], ['White Sugar 2kg', '食材', 2.85], ['White Sugar 3kg', '食材', 4.25],
+  ['Self Raising Flour 1kg', '食材', 1.4], ['Unsalted Butter 500g', '食材', 6.4], ['Yakult 10pk', '食材', 7.7], ['Cleaning Supplies', '包材', '']
+];
+const SHOPS = ['Coles', 'Woolworths'];
+
+function getItemSheet(ss) {
+  let sh = ss.getSheetByName(ITEM_SHEET);
+  if (sh) return sh;
+  // 第一次用：建立「品項」分頁並放入試用品項（兩個請求同時建立時，後到的直接用已建好的）
+  try { sh = ss.insertSheet(ITEM_SHEET); } catch (e) { return ss.getSheetByName(ITEM_SHEET); }
+  sh.getRange(1, 1, 1, 3).setValues([ITEM_HEADERS]).setFontWeight('bold').setBackground('#eef2f7');
+  sh.setFrozenRows(1);
+  sh.setColumnWidth(1, 200);
+  sh.getRange(1, 1, sh.getMaxRows(), 2).setNumberFormat('@');
+  sh.getRange(2, 1, ITEM_SEED.length, 3).setValues(ITEM_SEED);
+  return sh;
+}
+
+// 品項清單＋每個品項上次記錄的單價＋可選的大類
+function itemList() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = getItemSheet(ss);
+  const n = sh.getLastRow() - 1;
+  const items = [];
+  if (n > 0) sh.getRange(2, 1, n, 3).getValues().forEach(r => {
+    const name = String(r[0]).trim();
+    if (!name || items.some(x => x.name === name)) return;
+    const p = r[2] === '' || r[2] === null ? '' : Number(r[2]);
+    items.push({ name, cat: String(r[1] || '').trim(), price: isFinite(p) ? p : '' });
+  });
+  // 上次單價：支出裡同一品項、有填單價的最新一筆（日期最新，同一天看記錄時間）
+  const last = {};
+  const ex = getExpenseSheet(ss, false);
+  if (ex) expenseRows(ex).forEach(x => {
+    if (x.price === '' || !x.item) return;
+    const k = x.item, cur = last[k];
+    if (!cur || x.date > cur.date || (x.date === cur.date && x.at >= cur.at)) last[k] = { price: x.price, date: x.date };
+  });
+  items.forEach(x => { if (last[x.name]) { x.last = last[x.name].price; x.lastDate = last[x.name].date; } });
+  const cats = expenseCats().slice();
+  items.forEach(x => { if (x.cat && cats.indexOf(x.cat) < 0) cats.push(x.cat); });
+  return { ok: true, items, cats, shops: SHOPS };
+}
+
+// 一張收據：上方的日期、店別、店家套用到每一行
+function expenseAddMany(data) {
+  const date = String(data.date || '');
+  parseDay(date);
+  const store = String(data.store || '').trim().slice(0, 20);
+  const shop = String(data.shop || '').trim().slice(0, 30);
+  const pay = ['現金', '刷卡', '轉帳'].indexOf(data.pay) >= 0 ? data.pay : '刷卡';
+  const lines = Array.isArray(data.lines) ? data.lines.slice(0, 60) : [];
+  if (!lines.length) throw new Error('Add at least one item');
+  const rows = [];
+  const now = new Date(), by = safe(String(data.name || ''));
+  lines.forEach((l, i) => {
+    const item = String(l.item || '').trim().slice(0, 60);
+    const price = Number(l.price), qty = Number(l.qty);
+    if (!item) throw new Error(`Line ${i + 1}: enter an item`);
+    if (!isFinite(price) || price < 0) throw new Error(`${item}: price must be 0 or more`);
+    if (!isFinite(qty) || qty <= 0) throw new Error(`${item}: quantity must be more than 0`);
+    const amount = Math.round(price * qty * 100) / 100;
+    if (amount <= 0) throw new Error(`${item}: amount must be more than 0`);
+    const cat = String(l.cat || '').trim().slice(0, 20);
+    rows.push([date, safe(item), amount, pay, by, now, Utilities.getUuid().slice(0, 8), safe(CAT_RENAME[cat] || cat), safe(store),
+      safe(shop), Math.round(price * 100) / 100, qty, safe(String(l.note || '').trim().slice(0, 80))]);
+  });
+  const sheet = getExpenseSheet(SpreadsheetApp.getActiveSpreadsheet(), true);
+  sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  const total = Math.round(rows.reduce((a, r) => a + r[2], 0) * 100) / 100;
+  return { ok: true, count: rows.length, total };
 }
 
 function expenseDelete(data) {

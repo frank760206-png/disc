@@ -270,6 +270,25 @@
   <!-- 支出 -->
   <section id="spend" class="spend" hidden>
     <div class="spendwrap">
+      <section class="rcpt" id="rcpt" aria-label="New receipt">
+        <h2>New receipt</h2>
+        <div class="rcmeta">
+          <input type="date" id="rcDate" aria-label="Date">
+          <div class="seg small" id="rcStore" aria-label="Store"></div>
+          <div class="seg small" id="rcShop" aria-label="Shop"></div>
+          <select id="rcPay" aria-label="Payment"><option value="刷卡">Card</option><option value="現金">Cash</option><option value="轉帳">Transfer</option></select>
+        </div>
+        <div class="rcquick" id="rcQuick"><span class="hint">Loading items…</span></div>
+        <div class="rclines" id="rcLines"></div>
+        <div class="rcmanual">
+          <input id="rcNewItem" type="text" maxlength="60" placeholder="Other item" aria-label="Other item">
+          <select id="rcNewCat" aria-label="Category"></select>
+          <button type="button" id="rcAddLine" class="ghost">Add line</button>
+        </div>
+        <div class="rcfoot"><span id="rcCount"></span><span>Total <b id="rcTotal">$0</b></span></div>
+        <button type="button" id="rcSubmit" class="primary wide" disabled>Submit receipt</button>
+        <div id="rcMsg" class="msg" hidden></div>
+      </section>
       <header class="mhead">
         <div class="mnav">
           <button type="button" id="spPrev" class="icon" title="Previous month" aria-label="Previous month">‹</button>
@@ -396,7 +415,8 @@
   <script src="api.js?v=2"></script>
   <script src="revenue.js?v=15"></script>
   <script src="months.js?v=9"></script>
-  <script src="spend.js?v=9"></script>
+  <script src="spend.js?v=10"></script>
+  <script src="receipt.js?v=1"></script>
   <script src="wages.js?v=2"></script>
   <script src="home.js?v=1"></script>
   <script src="loan.js?v=7"></script>

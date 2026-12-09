@@ -44,6 +44,12 @@ async function shown(settings) {
   P.settings = settings;
   await bind();
   go(P.month || thisMonth());
+  if (window.Receipt) Receipt.shown(settings);
+}
+
+// 收據送出後：如果是正在看的月份就重新讀
+function reload(date) {
+  if (P.month && date && date.slice(0, 7) === P.month) go(P.month);
 }
 
 async function go(k) {
@@ -105,6 +111,14 @@ function render() {
     : P.mode === 'cat' ? renderGroups(items, total, x => x.cat || '—', 'Category', false) : renderByDate(items);
 }
 
+// 超市快選記的支出：在品項下面一行寫「Coles · 2 × $3.10 · 備註」
+const itemSub = x => {
+  const parts = [];
+  if (x.shop) parts.push(x.shop);
+  if (x.qty !== '' && x.qty != null && Number(x.qty) !== 1 && x.price !== '' && x.price != null) parts.push(`${x.qty} × ${fmtAmt(x.price)}`);
+  if (x.note) parts.push(x.note);
+  return parts.length ? `<small class="isub">${esc(parts.join(' · '))}</small>` : '';
+};
 const storeTag = c => `<i class="st" data-st="${esc(c || '')}">${esc(c || 'Shared')}</i>`;
 
 // 依日期：新的日子在上面；日期格合併，下面寫當天小計
@@ -115,7 +129,7 @@ function renderByDate(items) {
     const list = days[d], sum = list.reduce((a, x) => a + x.amount, 0);
     return list.map((x, i) => `<tr${i === 0 ? ' class="dstart"' : ''}>` +
       (i === 0 ? `<td class="dt" rowspan="${list.length}">${esc(U.fdw(d))}<small>${fmtAmt(sum)}</small></td>` : '') +
-      `<td>${storeTag(x.store)}</td>` + `<td class="mut">${esc(x.cat || '')}</td><td class="wrap">${esc(x.item)}</td><td class="mut">${esc(payName(x.pay))}</td>` +
+      `<td>${storeTag(x.store)}</td>` + `<td class="mut">${esc(x.cat || '')}</td><td class="wrap">${esc(x.item)}${itemSub(x)}</td><td class="mut">${esc(payName(x.pay))}</td>` +
       `<td class="num">${fmtAmt(x.amount)}</td><td class="x"><button type="button" class="del" data-id="${esc(x.id)}" title="Delete" aria-label="Delete ${esc(x.item)}">×</button></td></tr>`).join('');
   }).join('');
   return `<div class="tscroll"><table class="dtable"><thead><tr><th>Date</th><th>Store</th><th>Cat.</th><th>Item</th><th>Pay</th><th class="num">Amount</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -156,5 +170,5 @@ async function del(id, btn) {
   }
 }
 
-window.Spend = { shown };
+window.Spend = { reload, shown };
 })();
