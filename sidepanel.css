@@ -922,9 +922,11 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .hkey .mut { color: var(--muted); margin-right: auto; }
 .dtable td small.isub { display: block; font-size: 11px; color: var(--muted); }
 /* 營業額頁的支出：品項打字建議、單價 × 數量 */
-.expadd .acwrap { grid-column: 1 / -1; position: relative; }
-.expadd .expnote { grid-column: 1 / -1; }
-.expadd .inl label { width: auto; min-width: 2.6em; }
+.expadd .inl.full { grid-column: 1 / -1; }
+.revbox .expadd .inl label { width: 4.4em; }
+.expadd .acin { position: relative; flex: 1; min-width: 0; display: block; }
+.expadd .acin input { width: 100%; }
+.expadd .inl select { flex: 1; min-width: 0; }
 .acsug { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: 4px; list-style: none; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .14); max-height: 260px; overflow-y: auto; }
 .acsug li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 14px; }
 .acsug li.on, .acsug li:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -933,3 +935,16 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .acsug .sp { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.5em; text-align: right; }
 .explist .n small { display: block; font-size: 11px; color: var(--muted); }
 .expadd #expStore { grid-column: auto; }
+/* 營業額頁支出列表：像薪資那樣的小表格 */
+.explist li.ehead, .explist li.erow { display: grid; grid-template-columns: minmax(0, 1fr) 26px 62px 68px 22px; gap: 4px; align-items: center; }
+.explist li.ehead { font-size: 10.5px; color: var(--muted); padding: 0 0 3px; border-top: 0; }
+.explist li.ehead span:not(:first-child) { text-align: right; }
+.explist li.ehead + li { border-top: 1px solid var(--line); }
+.explist li.erow .n { font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.explist li.erow .n small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+.explist li.erow .n small .st { display: inline-block; width: 7px; height: 7px; padding: 0; margin: 0 5px 1px 0; border-radius: 50%; border: 0; background: var(--muted); vertical-align: middle; }
+.explist li.erow .n small .st[data-st="MC"] { background: var(--mc); }
+.explist li.erow .n small .st[data-st="QV"] { background: var(--qv); }
+.explist li.erow .v { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.explist li.erow .a { min-width: 0; font-size: 13px; }
+.explist li.erow .del { padding: 2px 2px; }

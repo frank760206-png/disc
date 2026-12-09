@@ -104,6 +104,7 @@ function doPost(e) {
     if (action === 'expense.list') return json(expenseList(data));
     if (action === 'expense.add') return json(expenseAdd(data));
     if (action === 'item.list') return json(itemList());
+    if (action === 'expense.addShop') return json(expenseAddShop(data));
     if (action === 'expense.delete') return json(expenseDelete(data));
     if (action === 'expense.range') return json(expenseRange(data));
     if (action === 'expense.addCat') return json(expenseAddCat(data));
@@ -983,7 +984,41 @@ const ITEM_SEED = [
   ['Milk 2L', '食材', 3.1], ['Milk 3L', '食材', 4.5], ['White Sugar 2kg', '食材', 2.85], ['White Sugar 3kg', '食材', 4.25],
   ['Self Raising Flour 1kg', '食材', 1.4], ['Unsalted Butter 500g', '食材', 6.4], ['Yakult 10pk', '食材', 7.7], ['Cleaning Supplies', '包材', '']
 ];
-const SHOPS = ['Coles', 'Woolworths'];
+const SHOP_SHEET = '店家'; // 一列一個店家，App 的店家選單照這裡的順序
+const SHOP_SEED = ['Coles', 'Woolworths'];
+
+function getShopSheet(ss) {
+  let sh = ss.getSheetByName(SHOP_SHEET);
+  if (sh) return sh;
+  try { sh = ss.insertSheet(SHOP_SHEET); } catch (e) { return ss.getSheetByName(SHOP_SHEET); }
+  sh.getRange(1, 1).setValue('店家').setFontWeight('bold').setBackground('#eef2f7');
+  sh.setFrozenRows(1);
+  sh.setColumnWidth(1, 180);
+  sh.getRange(1, 1, sh.getMaxRows(), 1).setNumberFormat('@');
+  sh.getRange(2, 1, SHOP_SEED.length, 1).setValues(SHOP_SEED.map(x => [x]));
+  return sh;
+}
+
+function shopList() {
+  const sh = getShopSheet(SpreadsheetApp.getActiveSpreadsheet());
+  const n = sh.getLastRow() - 1, out = [];
+  if (n > 0) sh.getRange(2, 1, n, 1).getDisplayValues().forEach(r => {
+    const v = String(r[0]).trim();
+    if (v && out.indexOf(v) < 0) out.push(v);
+  });
+  return out;
+}
+
+function expenseAddShop(data) {
+  const name = String(data.shop || '').trim().slice(0, 30);
+  if (!name) throw new Error('Enter a shop name');
+  const shops = shopList();
+  if (shops.map(s => s.toLowerCase()).indexOf(name.toLowerCase()) < 0) {
+    getShopSheet(SpreadsheetApp.getActiveSpreadsheet()).appendRow([safe(name)]);
+    shops.push(name);
+  }
+  return { ok: true, shops };
+}
 
 function getItemSheet(ss) {
   let sh = ss.getSheetByName(ITEM_SHEET);
@@ -1021,7 +1056,7 @@ function itemList() {
   items.forEach(x => { if (last[x.name]) { x.last = last[x.name].price; x.lastDate = last[x.name].date; } });
   const cats = expenseCats().slice();
   items.forEach(x => { if (x.cat && cats.indexOf(x.cat) < 0) cats.push(x.cat); });
-  return { ok: true, items, cats, shops: SHOPS };
+  return { ok: true, items, cats, shops: shopList() };
 }
 
 function expenseDelete(data) {

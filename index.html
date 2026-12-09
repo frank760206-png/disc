@@ -233,17 +233,24 @@
       <div class="sechead"><h2>Expense</h2><b id="expTotal">$0</b></div>
       <div class="revbox expbox" id="expBox">
         <div class="expadd">
-          <div class="acwrap">
-            <input id="expItem" type="text" maxlength="60" placeholder="Item — type to search, e.g. m" aria-label="Item" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="expSug" aria-expanded="false">
-            <ul id="expSug" class="acsug" role="listbox" hidden></ul>
+          <div class="inl full"><label for="expItem">Item</label>
+            <span class="acin">
+              <input id="expItem" type="text" maxlength="60" placeholder="Type to search, e.g. m" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="expSug" aria-expanded="false">
+              <ul id="expSug" class="acsug" role="listbox" hidden></ul>
+            </span>
           </div>
-          <select id="expCat" aria-label="Category"></select>
-          <select id="expShop" aria-label="Shop"><option value="">Shop —</option><option>Coles</option><option>Woolworths</option></select>
+          <div class="inl"><label for="expCat">Category</label><select id="expCat"></select></div>
+          <div class="inl"><label for="expShop">Shop</label><select id="expShop"><option value="">—</option><option>Coles</option><option>Woolworths</option></select></div>
           <div class="inl"><label for="expPrice">Price</label><input id="expPrice" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
           <div class="inl"><label for="expQty">Qty</label><input id="expQty" class="amount" type="number" min="0" step="1" inputmode="decimal" value="1"></div>
-          <select id="expPay" aria-label="Payment"><option value="現金">Cash</option><option value="刷卡">Card</option><option value="轉帳">Transfer</option></select>
-          <select id="expStore" aria-label="Store"></select>
-          <input id="expNote" class="expnote" type="text" maxlength="80" placeholder="Note (optional)" aria-label="Note">
+          <div class="inl"><label for="expPay">Pay</label><select id="expPay"><option value="現金">Cash</option><option value="刷卡">Card</option><option value="轉帳">Transfer</option></select></div>
+          <div class="inl"><label for="expStore">Store</label><select id="expStore"></select></div>
+          <div class="inl full"><label for="expNote">Note</label><input id="expNote" type="text" maxlength="80" placeholder="Optional"></div>
+        </div>
+        <div class="expnewcat" id="expNewShop" hidden>
+          <input id="expShopName" type="text" maxlength="30" placeholder="New shop, e.g. Aldi" aria-label="New shop">
+          <button type="button" id="expShopSave" class="ghost">Add</button>
+          <button type="button" id="expShopCancel" class="ghost">Cancel</button>
         </div>
         <div class="expnewcat" id="expNewCat" hidden>
           <input id="expCatName" type="text" maxlength="20" placeholder="New category" aria-label="New category">

@@ -73,7 +73,15 @@ async function start(s) {
       if (e.key === 'Enter') { e.preventDefault(); addExpense(); }
     }));
     ['expPrice', 'expQty'].forEach(id => $(id).addEventListener('input', renderExpAmt));
-    $('expShop').addEventListener('change', () => chrome.storage.local.set({ expShop: $('expShop').value }));
+    // 店家：最後一個選項是「＋ New…」，選了就打開輸入框
+    $('expShop').addEventListener('change', () => {
+      if ($('expShop').value === NEW_CAT) { $('expNewShop').hidden = false; $('expShopName').value = ''; $('expShopName').focus(); return; }
+      lastShop = $('expShop').value;
+      chrome.storage.local.set({ expShop: lastShop });
+    });
+    $('expShopSave').onclick = addShop;
+    $('expShopName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addShop(); } });
+    $('expShopCancel').onclick = () => { $('expNewShop').hidden = true; renderShops(); };
     bindSuggest();
     $('expList').addEventListener('click', e => {
       const b = e.target.closest('button[data-id]');
@@ -90,7 +98,7 @@ async function start(s) {
     $('expCatName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCat(); } });
     chrome.storage.local.get(['expCat', 'expShop']).then(v => {
       if (v.expCat) { lastCat = v.expCat; renderCats(); }
-      if (v.expShop !== undefined) $('expShop').value = v.expShop;
+      if (v.expShop !== undefined) { lastShop = v.expShop; renderShops(); }
     });
     loadItems();
   }
@@ -285,8 +293,12 @@ const fmt2 = n => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFraction
 function renderExpenses(r) {
   const items = (r && r.items) || [];
   $('expTotal').textContent = fmt2(r ? r.total : 0);
+  // 像薪資那樣的小表格：品項（下面一行寫店、分類、店家、付款、備註）｜數量｜單價｜金額
+  const has = v => v !== '' && v != null;
   $('expList').innerHTML = items.length
-    ? items.map(x => `<li><span class="n"><i class="st" data-st="${esc(x.store || '')}">${esc(x.store || 'Shared')}</i>${x.cat ? `<i class="cat">${esc(x.cat)}</i>` : ''}${esc(x.item)}${expSub(x)}</span><span class="p">${esc(PAY_EN[x.pay] || x.pay)}</span>` +
+    ? `<li class="ehead"><span>Item</span><span>Qty</span><span>Price</span><span>Amount</span><span></span></li>` +
+      items.map(x => `<li class="erow"><span class="n">${esc(x.item)}${expSub(x)}</span>` +
+        `<span class="v">${has(x.qty) ? esc(String(x.qty)) : ''}</span><span class="v">${has(x.price) ? fmt2(x.price) : ''}</span>` +
         `<span class="a">${fmt2(x.amount)}</span><button type="button" class="del" data-id="${esc(x.id)}" title="Delete" aria-label="Delete ${esc(x.item)}">×</button></li>`).join('')
     : `<li class="empty">${r ? 'No expense' : 'Loading…'}</li>`;
 }
@@ -327,7 +339,8 @@ async function addExpense() {
   const d = $('date').value, btn = $('expAdd');
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
-    const r = await Api.call({ action: 'expense.add', date: d, item, price, qty, amount, pay: $('expPay').value, cat, store: $('expStore').value, shop: $('expShop').value, note: $('expNote').value.trim() }, settings);
+    const shop = $('expShop').value === NEW_CAT ? '' : $('expShop').value;
+    const r = await Api.call({ action: 'expense.add', date: d, item, price, qty, amount, pay: $('expPay').value, cat, store: $('expStore').value, shop, note: $('expNote').value.trim() }, settings);
     if (!r.ok) throw new Error(r.error || 'Add failed');
     if (d === $('date').value) renderExpenses(r);
     // 記住這次的單價，下次同一品項就帶這個價錢
@@ -346,11 +359,12 @@ async function addExpense() {
 
 // 列表裡品項下面的小字：Coles · 2 × $3.10 · 備註
 function expSub(x) {
-  const parts = [];
+  const parts = [x.store || 'Shared'];
+  if (x.cat) parts.push(x.cat);
   if (x.shop) parts.push(x.shop);
-  if (x.qty !== '' && x.qty != null && Number(x.qty) !== 1 && x.price !== '' && x.price != null) parts.push(`${x.qty} × ${fmt2(x.price)}`);
+  if (x.pay) parts.push(PAY_EN[x.pay] || x.pay);
   if (x.note) parts.push(x.note);
-  return parts.length ? `<small>${esc(parts.join(' · '))}</small>` : '';
+  return `<small><i class="st" data-st="${esc(x.store || '')}"></i>${esc(parts.join(' · '))}</small>`;
 }
 
 // 新增按鈕上直接顯示金額（單價 × 數量）
@@ -361,7 +375,30 @@ function renderExpAmt() {
 }
 
 // ---------- 品項建議：打字時列出「品項」分頁裡接近的品項 ----------
-let itemsList = [], sugIdx = -1, sugList = [];
+let itemsList = [], sugIdx = -1, sugList = [], shops = ['Coles', 'Woolworths'], lastShop = '';
+
+function renderShops() {
+  const cur = lastShop === '' || shops.includes(lastShop) ? lastShop : '';
+  $('expShop').innerHTML = `<option value="">—</option>` + shops.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + `<option value="${NEW_CAT}">＋ New…</option>`;
+  $('expShop').value = cur;
+}
+
+async function addShop() {
+  const name = $('expShopName').value.trim();
+  if (!name) { $('expShopName').focus(); return; }
+  try {
+    const r = await Api.call({ action: 'expense.addShop', shop: name }, settings);
+    if (!r.ok) throw new Error(r.error || 'Failed');
+    shops = r.shops;
+    lastShop = shops.find(x => x.toLowerCase() === name.toLowerCase()) || name;
+    chrome.storage.local.set({ expShop: lastShop });
+    $('expNewShop').hidden = true;
+    renderShops();
+    expMsg('ok', `Added shop ${lastShop}`);
+  } catch (e) {
+    expMsg('err', e.message);
+  }
+}
 const defPrice = it => (it.last !== undefined && it.last !== '' ? it.last : it.price);
 
 async function loadItems() {
@@ -369,6 +406,7 @@ async function loadItems() {
     const r = await Api.call({ action: 'item.list' }, settings);
     if (!r.ok) return;
     itemsList = r.items || [];
+    if (r.shops && r.shops.length && $('expNewShop').hidden) { shops = r.shops; renderShops(); }
     // 品項的大類也放進分類選單
     if (r.cats && r.cats.length && $('expNewCat').hidden) { cats = r.cats; renderCats(); }
   } catch (e) { /* 讀不到品項就只是沒有建議 */ }
