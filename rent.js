@@ -204,11 +204,10 @@ function roomCard(room, info, st) {
   if (cur) {
     const until = S.data.today;
     body += `<div class="rtenant"><b>${esc(cur.tenant)}</b><span class="hint">since ${fdy(cur.start)} · ${stayLen(cur.start, until)}</span></div>`;
-    const cls = pay.status;
-    body += `<div class="rpaid ${cls}"><b>${cls === 'late' ? 'Delay' : 'Paid'}</b>${cur.end ? `<span class="hint"> · leaving ${fd(cur.end)}</span>` : ''}</div>`;
+    if (cur.end) body += `<div class="hint">Leaving ${fdy(cur.end)}</div>`;
   } else {
     const v = info.vac.find(x => x.open);
-    body += `<div class="rtenant vacant"><b>Vacant</b>${v ? `<span class="hint">${v.days} day${v.days > 1 ? 's' : ''}</span>` : ''}</div>`;
+    body += `<div class="rtenant vacant"><b>No tenant</b>${v ? `<span class="hint">${v.days} day${v.days > 1 ? 's' : ''}</span>` : ''}</div>`;
     if (info.next) body += `<div class="hint">Next: ${esc(info.next.tenant)} from ${fdy(info.next.start)}</div>`;
   }
   body += `<div class="rmonth"><div><span>In</span><b>${aud(p.in)}</b></div><div><span>Out</span><b>${aud(p.out + p.share)}</b></div><div><span>Net</span><b class="${p.net < 0 ? 'neg' : ''}">${aud(p.net)}</b></div><div><span>Last paid</span><b>${pay && pay.last ? fd(pay.last.date) : '—'}</b></div></div>`;
@@ -218,7 +217,7 @@ function roomCard(room, info, st) {
     ? `<button type="button" class="primary" data-act="pay" data-room="${room.code}">＋ Payment</button>`
     : `<button type="button" class="primary" data-act="lease" data-room="${room.code}">＋ Tenant</button>`;
   return `<article class="rcard ${cur ? pay.status : 'vacant'}${open ? ' open' : ''}" data-room="${room.code}">
-    <header><h3>${esc(room.name)}<span class="rrent">${rent}</span></h3></header>
+    <header><h3>${esc(room.name)}<span class="rrent">${rent}</span></h3>${cur ? `<span class="rstate ${pay.status}">${pay.status === 'late' ? 'Delay' : 'Paid'}</span>` : '<span class="rstate vacant">Vacant</span>'}</header>
     ${body}
     <div class="ract">${btns}<button type="button" class="ghost" data-act="exp" data-room="${room.code}">＋ Expense</button><button type="button" class="ghost more" data-act="open" data-room="${room.code}">Details ${open ? '▾' : '▸'}</button></div>
     ${formFor(room.code)}
@@ -254,7 +253,7 @@ function calendar() {
   });
   let h = `<table class="rcal"><thead><tr><th>Week</th>${rooms.map(x => `<th>${esc(x.r.name)}</th>`).join('')}</tr></thead><tbody>`;
   weeks.forEach(([a, b]) => {
-    const lbl = a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${fd(b)}` : `${fd(a)} – ${fd(b)}`;
+    const lbl = `<span class="d">${fd(a)}</span> – <span class="d">${fd(b)}</span>`;
     h += `<tr class="${a <= today && today <= b ? 'now' : ''}"><td>${lbl}</td>`;
     rooms.forEach(x => {
       const hit = x.ts.find(({ t }) => t.start <= b && (!t.end || t.end >= a));
@@ -279,14 +278,17 @@ function details(room, info) {
   let h = '<div class="rdetail">';
   if (room) {
     h += '<div class="rsub"><h4>Tenants</h4><div class="rlinks">';
-    h += `<button type="button" class="ghost small" data-act="lease" data-room="${code}">New tenant</button>`;
-    if (info.cur && !info.cur.end) h += `<button type="button" class="ghost small" data-act="moveout" data-room="${code}">Move out</button>`;
-    if (info.cur) h += `<button type="button" class="ghost small" data-act="change" data-room="${code}">Change rent</button>`;
-    h += `<button type="button" class="ghost small" data-act="rename" data-room="${code}">Rename</button></div></div>`;
-    if (!info.ts.length) h += '<p class="hint">No tenants yet.</p>';
+    h += `<button type="button" class="ghost small" data-act="lease" data-room="${code}" title="New tenant">New</button>`;
+    if (info.cur && !info.cur.end) h += `<button type="button" class="ghost small" data-act="moveout" data-room="${code}" title="Move out">Out</button>`;
+    if (info.cur) h += `<button type="button" class="ghost small" data-act="change" data-room="${code}" title="Change rent">Rent</button>`;
+    h += `<button type="button" class="ghost small" data-act="rename" data-room="${code}" title="Rename room">Rename</button></div></div>`;
+    // 房客和空房依時間排在一起（新的在上面）
+    const rows = info.ts.map(t => ({ at: t.start, t })).concat(info.vac.map(v => ({ at: v.from, v }))).sort((x, y) => x.at < y.at ? 1 : -1);
+    if (!rows.length) h += '<p class="hint">No tenants yet.</p>';
     else {
       h += '<ul class="rlist">';
-      info.ts.slice().reverse().forEach(t => {
+      rows.forEach(({ t, v }) => {
+        if (v) { h += `<li class="rvac"><div><b>Vacant</b> <span class="hint">${fdy(v.from)} – ${v.open ? 'now' : fdy(v.to)} · ${v.days}d</span></div></li>`; return; }
         const end = t.end || S.data.today;
         h += `<li><div><b>${esc(t.tenant)}</b> <span class="hint">${fdy(t.start)} – ${t.end ? fdy(t.end) : 'now'} · ${stayLen(t.start, end < t.start ? t.start : end)}</span></div>`;
         t.segs.forEach(s => {
@@ -298,14 +300,6 @@ function details(room, info) {
       });
       h += '</ul>';
     }
-    const yr = S.data.today.slice(0, 4);
-    const yDays = info.vac.reduce((s, v) => {
-      const a = v.from < yr + '-01-01' ? yr + '-01-01' : v.from;
-      return a <= v.to && v.to.slice(0, 4) === yr ? s + diffDays(a, v.to) + 1 : s;
-    }, 0);
-    h += `<div class="rsub"><h4>Vacant</h4><span class="hint">${yDays} day${yDays === 1 ? '' : 's'} in ${yr}</span></div>`;
-    if (info.vac.length) h += '<ul class="rlist">' + info.vac.slice().reverse().map(v => `<li><span>${fdy(v.from)} – ${v.open ? 'now' : fdy(v.to)}</span> <span class="hint">${v.days}d</span></li>`).join('') + '</ul>';
-    else h += `<p class="hint">None since ${fdy(SYS_START)}.</p>`;
   }
   h += '<div class="rsub"><h4>Records</h4></div>';
   if (!recs.length) h += '<p class="hint">No records yet.</p>';

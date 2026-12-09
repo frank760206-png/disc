@@ -975,7 +975,14 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .rcard.vacant { --s: var(--warn); }
 .rcard.shared { --s: var(--muted); border-left-style: dashed; }
 .rcard.open { grid-column: 1 / -1; }
-.rcard header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rcard header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rstate { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--panel); color: var(--muted); white-space: nowrap; }
+.rstate.ok { background: var(--ok-bg); color: var(--ok); }
+.rstate.late { background: var(--err-bg); color: var(--err); }
+.rstate.vacant { background: var(--warn-bg); color: var(--warn); }
+.rcal .d { display: inline-block; min-width: 52px; font-variant-numeric: tabular-nums; }
+.rcal .d:first-child { text-align: right; }
+.rlist li.rvac b { color: var(--warn); }
 .rcard h3 { margin: 0; font-size: 16px; }
 .rrent { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 8px; color: var(--muted); }
 .rcal { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; border: 1px solid var(--line); border-radius: 8px; }
@@ -983,7 +990,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .rcal td { padding: 5px 4px; border-bottom: 1px solid var(--line); font-weight: 700; }
 .rcal td:first-child, .rcal th:first-child { text-align: left; font-weight: 500; color: var(--muted); padding-left: 10px; white-space: nowrap; }
 .rcal tr.now td { background: var(--panel); }
-.rcal tr.now td:first-child { color: var(--fg); font-weight: 700; }
+.rcal tr.now td:first-child { color: var(--fg); }
 .rcal .yes { color: var(--ok); }
 .rcal td.no { color: var(--err); background: var(--err-bg); }
 .rcal .vac, .rcal .todo { color: var(--muted); font-weight: 400; }
@@ -1014,8 +1021,8 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .rgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0 10px; }
 .rgrid .wide { grid-column: 1 / -1; }
 .rdetail { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 4px; }
-.rsub { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
-.rlinks { display: flex; gap: 4px; flex-wrap: wrap; }
+.rsub { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 4px; }
+.rlinks { display: flex; gap: 4px; flex-wrap: nowrap; }
 .ghost.small { height: 26px; padding: 0 8px; font-size: 12px; }
 .rlist { list-style: none; margin: 0; padding: 0; }
 .rlist li { padding: 4px 0; border-bottom: 1px solid var(--line); }
