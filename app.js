@@ -77,6 +77,7 @@ const App = (() => {
     else if (t === 'spend') Spend.shown(settings);
     else if (t === 'wages') Wages.shown(settings);
     else if (t === 'loan') Loan.shown(settings);
+    else if (t === 'rent') Rent.shown(settings);
     else if (t === 'sched') Sched.start(settings);
   }
 
@@ -88,6 +89,7 @@ const App = (() => {
     else if (tab === 'spend') Spend.shown(settings);
     else if (tab === 'wages') Wages.shown(settings);
     else if (tab === 'loan') Loan.shown(settings);
+    else if (tab === 'rent') Rent.shown(settings);
   }
   function setupPullRefresh() {
     const ind = document.createElement('div');

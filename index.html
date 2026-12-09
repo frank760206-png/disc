@@ -108,9 +108,17 @@
       <div id="hMsg" class="msg" hidden></div>
     </div>
   </section>
-  <section id="rent" class="stub" hidden>
-    <h1>Rent</h1>
-    <p class="hint">Coming soon.</p>
+  <section id="rent" class="rent" hidden>
+    <div class="rentwrap">
+      <div id="rentAlert" class="loanalert err" hidden></div>
+      <div class="rentsum">
+        <div class="mnav"><button type="button" id="rentPrev" class="ghost" aria-label="Previous month">‹</button><b id="rentMonth"></b><button type="button" id="rentNext" class="ghost" aria-label="Next month">›</button></div>
+        <div class="rstat"><span>In</span><strong id="rentIn">…</strong></div>
+        <div class="rstat"><span>Out</span><strong id="rentOut">…</strong></div>
+        <div class="rstat"><span>Net</span><strong id="rentNet">…</strong></div>
+      </div>
+      <div id="rentRooms" class="rrooms"></div>
+    </div>
   </section>
   <section id="loan" class="loan" hidden>
     <div class="loanwrap">
@@ -413,6 +421,7 @@
   <script src="wages.js?v=2"></script>
   <script src="home.js?v=1"></script>
   <script src="loan.js?v=7"></script>
+  <script src="rent.js?v=1"></script>
   <script src="schedule.js?v=6"></script>
   <script src="app.js?v=10"></script>
 </body>

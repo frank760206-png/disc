@@ -93,7 +93,7 @@ function doPost(e) {
 
     const action = data.action || 'add';
     if (action === 'admin.clear') return json(data.token === TOKEN ? adminClear(data) : { ok: false, error: '只有管理者可以清除資料' });
-    if (action === 'ping') return json({ ok: true, version: 22 });
+    if (action === 'ping') return json({ ok: true, version: 23 });
     if (action === 'recent') return json({ ok: true, rows: recent(String(data.name || '').trim()) });
     if (action === 'add') return add(data);
     if (action === 'get') return json(getDay(data));
@@ -104,6 +104,14 @@ function doPost(e) {
     if (action === 'expense.list') return json(expenseList(data));
     if (action === 'expense.add') return json(expenseAdd(data));
     if (action === 'item.list') return json(itemList());
+    if (action === 'rent.get') return json(rentGet());
+    if (action === 'rent.add') return json(rentAdd(data));
+    if (action === 'rent.delete') return json(rentDelete(data));
+    if (action === 'rent.lease') return json(rentLeaseSave(data));
+    if (action === 'rent.change') return json(rentChange(data));
+    if (action === 'rent.leaseDelete') return json(rentLeaseDelete(data));
+    if (action === 'rent.rename') return json(rentRoomRename(data));
+    if (action === 'rent.addCat') return json(rentAddCat(data));
     if (action === 'expense.addShop') return json(expenseAddShop(data));
     if (action === 'expense.delete') return json(expenseDelete(data));
     if (action === 'expense.range') return json(expenseRange(data));
@@ -1221,6 +1229,168 @@ function payDelete(data) {
   getLogSheet(ss).appendRow([new Date(), safe(String(data.name || '')), hits[0].date, `刪除薪資（${hits[0].store}）`, '', '', '', '', '',
     PAY_SHEET, '', hits.map(h => `${h.staff} ${h.method} ${h.amount}`).join('、'), '']);
   return payList({ date: hits[0].date, store: hits[0].store });
+}
+
+// ===================== 租屋（澳洲三間套房） =====================
+// 三張獨立的表，不和店的帳混在一起：房間、租約（一列一段租期）、紀錄（收款和支出）
+const RENT_ROOM_SHEET = '租屋房間';
+const RENT_ROOM_HEADERS = ['代號', '名稱', '排序'];
+const RENT_LEASE_SHEET = '租屋租約';
+const RENT_LEASE_HEADERS = ['ID', '房間', '房客', '入住日', '退租日', '週租金', '押金', '起算已繳到日', '備註', '更新時間'];
+const RENT_REC_SHEET = '租屋紀錄';
+const RENT_REC_HEADERS = ['ID', '日期', '房間', '類型', '金額', '付款方式', '分類', '備註', '填寫人', '記錄時間'];
+const RENT_CAT_SHEET = '租屋支出分類';
+const RENT_CAT_SEED = ['Repairs', 'Cleaning', 'Utilities', 'Strata', 'Insurance', 'Other'];
+const RENT_PAYS = ['Cash', 'Transfer'];
+const RENT_SHARED = '共用';
+
+function rentSheet(ss, name, headers, textCols, seed) {
+  let sh = ss.getSheetByName(name);
+  if (sh) return sh;
+  try { sh = ss.insertSheet(name); } catch (e) { return ss.getSheetByName(name); }
+  sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#eef2f7');
+  sh.setFrozenRows(1);
+  (textCols || []).forEach(c => sh.getRange(1, c, sh.getMaxRows(), 1).setNumberFormat('@'));
+  if (seed && seed.length) sh.getRange(2, 1, seed.length, seed[0].length).setValues(seed);
+  return sh;
+}
+const rentRoomSheet = ss => rentSheet(ss, RENT_ROOM_SHEET, RENT_ROOM_HEADERS, [1, 2], [['A', 'A', 1], ['B', 'B', 2], ['C', 'C', 3]]);
+const rentLeaseSheet = ss => rentSheet(ss, RENT_LEASE_SHEET, RENT_LEASE_HEADERS, [1, 2, 3, 4, 5, 8, 9]);
+const rentRecSheet = ss => rentSheet(ss, RENT_REC_SHEET, RENT_REC_HEADERS, [1, 2, 3, 4, 6, 7, 8]);
+const rentCatSheet = ss => rentSheet(ss, RENT_CAT_SHEET, ['分類'], [1], RENT_CAT_SEED.map(c => [c]));
+const optDay = v => { const s = fmtDate(v); return s || ''; };
+const rentNum = v => (v === '' || v === null || v === undefined || !isFinite(Number(v)) ? '' : Number(v));
+
+function rentRooms(ss) {
+  return readRows(rentRoomSheet(ss), 3).map(r => ({ code: String(r[0]).trim(), name: String(r[1] || r[0]).trim(), order: Number(r[2]) || 99 }))
+    .filter(r => r.code).sort((a, b) => a.order - b.order);
+}
+function rentLeases(ss) {
+  return readRows(rentLeaseSheet(ss), RENT_LEASE_HEADERS.length).map((r, i) => ({
+    row: i + 2, id: String(r[0]), room: String(r[1]), tenant: String(r[2] || ''), start: optDay(r[3]), end: optDay(r[4]),
+    rent: rentNum(r[5]), bond: rentNum(r[6]), paidFrom: optDay(r[7]), note: String(r[8] || '')
+  })).filter(x => x.id && x.room);
+}
+function rentRecords(ss) {
+  return readRows(rentRecSheet(ss), RENT_REC_HEADERS.length).map((r, i) => ({
+    row: i + 2, id: String(r[0]), date: optDay(r[1]), room: String(r[2]), type: String(r[3]) === '支出' ? 'expense' : 'income',
+    amount: toNum(r[4]), pay: String(r[5] || ''), cat: String(r[6] || ''), note: String(r[7] || ''), by: String(r[8] || '')
+  })).filter(x => x.id && x.date);
+}
+function rentCats(ss) {
+  const sh = rentCatSheet(ss), n = sh.getLastRow() - 1, out = [];
+  if (n > 0) sh.getRange(2, 1, n, 1).getDisplayValues().forEach(r => { const c = String(r[0]).trim(); if (c && out.indexOf(c) < 0) out.push(c); });
+  return out.length ? out : RENT_CAT_SEED.slice();
+}
+
+// 一次給整頁要的資料（三間房的量很小），計算在畫面做
+function rentGet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const strip = a => a.map(({ row, ...x }) => x);
+  return { ok: true, rooms: rentRooms(ss), leases: strip(rentLeases(ss)), records: strip(rentRecords(ss)), cats: rentCats(ss), shared: RENT_SHARED };
+}
+
+function rentRoomCode(ss, v) {
+  const s = String(v || '').trim();
+  if (s === RENT_SHARED) return s;
+  if (!rentRooms(ss).some(r => r.code === s)) throw new Error('Unknown room');
+  return s;
+}
+
+function rentAdd(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const date = String(data.date || ''); parseDay(date);
+  const room = rentRoomCode(ss, data.room);
+  const type = data.type === 'expense' ? '支出' : '收款';
+  const amount = Number(data.amount);
+  if (!isFinite(amount) || amount <= 0) throw new Error('Amount must be more than 0');
+  if (type === '收款' && room === RENT_SHARED) throw new Error('Pick a room for payments');
+  const pay = RENT_PAYS.indexOf(data.pay) >= 0 ? data.pay : 'Transfer';
+  const cat = type === '支出' ? String(data.cat || '').trim().slice(0, 20) : '';
+  if (cat && rentCats(ss).indexOf(cat) < 0) rentCatSheet(ss).appendRow([safe(cat)]);
+  const id = Utilities.getUuid().slice(0, 8);
+  rentRecSheet(ss).appendRow([id, date, room, type, Math.round(amount * 100) / 100, pay, safe(cat), safe(String(data.note || '').trim().slice(0, 100)), safe(String(data.name || '')), new Date()]);
+  return rentGet();
+}
+
+function rentDelete(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const hit = rentRecords(ss).find(x => x.id === String(data.id || ''));
+  if (!hit) throw new Error('Record not found');
+  rentRecSheet(ss).deleteRow(hit.row);
+  return rentGet();
+}
+
+// 新增或修改一段租約（id 空白＝新增）
+function rentLeaseSave(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const room = rentRoomCode(ss, data.room);
+  if (room === RENT_SHARED) throw new Error('Pick a room');
+  const tenant = String(data.tenant || '').trim().slice(0, 40);
+  if (!tenant) throw new Error('Enter the tenant name');
+  const start = String(data.start || ''); parseDay(start);
+  const end = String(data.end || ''); if (end) { parseDay(end); if (end < start) throw new Error('Move-out is before move-in'); }
+  const rent = Number(data.rent);
+  if (!isFinite(rent) || rent <= 0) throw new Error('Weekly rent must be more than 0');
+  const bond = data.bond === '' || data.bond == null ? '' : Number(data.bond);
+  const paidFrom = String(data.paidFrom || ''); if (paidFrom) parseDay(paidFrom);
+  const row = [room, safe(tenant), start, end, Math.round(rent * 100) / 100, bond === '' || !isFinite(bond) ? '' : bond, paidFrom, safe(String(data.note || '').trim().slice(0, 100)), new Date()];
+  const sh = rentLeaseSheet(ss);
+  const id = String(data.id || '');
+  if (id) {
+    const hit = rentLeases(ss).find(x => x.id === id);
+    if (!hit) throw new Error('Lease not found');
+    sh.getRange(hit.row, 2, 1, row.length).setValues([row]);
+  } else {
+    sh.appendRow([Utilities.getUuid().slice(0, 8)].concat(row));
+  }
+  return rentGet();
+}
+
+// 調租金：舊的那段在生效日前一天結束，同一位房客從生效日起一段新的
+function rentChange(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const hit = rentLeases(ss).find(x => x.id === String(data.id || ''));
+  if (!hit) throw new Error('Lease not found');
+  const from = String(data.from || ''); const d = parseDay(from);
+  if (from <= hit.start) throw new Error('New rent must start after move-in');
+  const rent = Number(data.rent);
+  if (!isFinite(rent) || rent <= 0) throw new Error('Weekly rent must be more than 0');
+  const prev = new Date(d.getTime() - 86400000);
+  const prevDay = Utilities.formatDate(prev, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  const sh = rentLeaseSheet(ss);
+  sh.getRange(hit.row, 5).setValue(prevDay);
+  sh.getRange(hit.row, 10).setValue(new Date());
+  sh.appendRow([Utilities.getUuid().slice(0, 8), hit.room, hit.tenant, from, hit.end, Math.round(rent * 100) / 100, hit.bond, '', hit.note, new Date()]);
+  return rentGet();
+}
+
+function rentLeaseDelete(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const hit = rentLeases(ss).find(x => x.id === String(data.id || ''));
+  if (!hit) throw new Error('Lease not found');
+  rentLeaseSheet(ss).deleteRow(hit.row);
+  return rentGet();
+}
+
+function rentRoomRename(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const code = rentRoomCode(ss, data.code);
+  const name = String(data.roomName || '').trim().slice(0, 30);
+  if (!name) throw new Error('Enter a name');
+  const sh = rentRoomSheet(ss);
+  const rows = readRows(sh, 3);
+  const i = rows.findIndex(r => String(r[0]).trim() === code);
+  sh.getRange(i + 2, 2).setValue(safe(name));
+  return rentGet();
+}
+
+function rentAddCat(data) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const name = String(data.cat || '').trim().slice(0, 20);
+  if (!name) throw new Error('Enter a category name');
+  if (rentCats(ss).indexOf(name) < 0) rentCatSheet(ss).appendRow([safe(name)]);
+  return rentGet();
 }
 
 // ===================== 房貸（澳洲借款） =====================
