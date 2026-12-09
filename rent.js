@@ -215,8 +215,7 @@ function roomCard(room, info, st) {
     body += `<div class="rtenant vacant"><b>Vacant</b>${v ? `<span class="hint">${v.days} day${v.days > 1 ? 's' : ''}</span>` : ''}</div>`;
     if (info.next) body += `<div class="hint">Next: ${esc(info.next.tenant)} from ${fdy(info.next.start)}</div>`;
   }
-  const mon = MON[Number(S.ym.slice(5)) - 1];
-  body += `<div class="rmonth"><div><span>${mon} in</span><b>${aud(p.in)}</b></div><div><span>Out${p.share ? ' + shared' : ''}</span><b>${aud(p.out + p.share)}</b></div><div><span>Net</span><b class="${p.net < 0 ? 'neg' : ''}">${aud(p.net)}</b></div></div>`;
+  body += `<div class="rmonth"><div><span>In</span><b>${aud(p.in)}</b></div><div><span>Out</span><b>${aud(p.out + p.share)}</b></div><div><span>Net</span><b class="${p.net < 0 ? 'neg' : ''}">${aud(p.net)}</b></div></div>`;
   if (pay && pay.last) body += `<div class="hint">Last paid ${fd(pay.last.date)} · ${aud(pay.last.amount)} ${esc(pay.last.pay)}</div>`;
 
   const rent = info.seg ? `${aud(info.seg.rent)}/wk` : '';
@@ -238,7 +237,7 @@ function sharedCard(st) {
   const n = S.data.rooms.length || 1;
   return `<article class="rcard shared${open ? ' open' : ''}" data-room="${code}">
     <header><h3>Shared</h3><span class="rrent hint">split ÷${n}</span></header>
-    <div class="rmonth"><div><span>${MON[Number(S.ym.slice(5)) - 1]} out</span><b>${aud(st.shared)}</b></div><div><span>Per room</span><b>${aud(st.shared / n)}</b></div></div>
+    <div class="rmonth"><div><span>Out</span><b>${aud(st.shared)}</b></div><div><span>Per room</span><b>${aud(st.shared / n)}</b></div></div>
     <div class="ract"><button type="button" class="ghost" data-act="exp" data-room="${code}">＋ Expense</button><button type="button" class="ghost more" data-act="open" data-room="${code}">Details ${open ? '▾' : '▸'}</button></div>
     ${formFor(code)}
     ${open ? details(null, null) : ''}
