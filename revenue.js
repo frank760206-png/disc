@@ -69,9 +69,12 @@ async function start(s) {
     $('date').addEventListener('click', e => { try { e.target.showPicker(); } catch (err) { /* iPhone 會自己打開 */ } });
     // 材料支出：按 Enter 新增，不要送出整張表
     $('expAdd').onclick = addExpense;
-    ['expItem', 'expAmt'].forEach(id => $(id).addEventListener('keydown', e => {
+    ['expPrice', 'expQty', 'expNote'].forEach(id => $(id).addEventListener('keydown', e => {
       if (e.key === 'Enter') { e.preventDefault(); addExpense(); }
     }));
+    ['expPrice', 'expQty'].forEach(id => $(id).addEventListener('input', renderExpAmt));
+    $('expShop').addEventListener('change', () => chrome.storage.local.set({ expShop: $('expShop').value }));
+    bindSuggest();
     $('expList').addEventListener('click', e => {
       const b = e.target.closest('button[data-id]');
       if (b) delExpense(b.dataset.id, b);
@@ -85,9 +88,11 @@ async function start(s) {
     $('expCatSave').onclick = addCat;
     $('expCatCancel').onclick = () => { $('expNewCat').hidden = true; renderCats(); };
     $('expCatName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCat(); } });
-    chrome.storage.local.get(['expCat']).then(v => {
+    chrome.storage.local.get(['expCat', 'expShop']).then(v => {
       if (v.expCat) { lastCat = v.expCat; renderCats(); }
+      if (v.expShop !== undefined) $('expShop').value = v.expShop;
     });
+    loadItems();
   }
   renderCats();
   Months.start(settings, setDate);
@@ -275,13 +280,14 @@ async function addCat() {
 }
 
 const fmtAmt = n => '$' + Number(n || 0).toLocaleString('en-AU', { maximumFractionDigits: 2 });
+const fmt2 = n => '$' + Number(n || 0).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // 單價、支出金額固定兩位小數
 
 function renderExpenses(r) {
   const items = (r && r.items) || [];
-  $('expTotal').textContent = fmtAmt(r ? r.total : 0);
+  $('expTotal').textContent = fmt2(r ? r.total : 0);
   $('expList').innerHTML = items.length
-    ? items.map(x => `<li><span class="n"><i class="st" data-st="${esc(x.store || '')}">${esc(x.store || 'Shared')}</i>${x.cat ? `<i class="cat">${esc(x.cat)}</i>` : ''}${esc(x.item)}</span><span class="p">${esc(PAY_EN[x.pay] || x.pay)}</span>` +
-        `<span class="a">${fmtAmt(x.amount)}</span><button type="button" class="del" data-id="${esc(x.id)}" title="Delete" aria-label="Delete ${esc(x.item)}">×</button></li>`).join('')
+    ? items.map(x => `<li><span class="n"><i class="st" data-st="${esc(x.store || '')}">${esc(x.store || 'Shared')}</i>${x.cat ? `<i class="cat">${esc(x.cat)}</i>` : ''}${esc(x.item)}${expSub(x)}</span><span class="p">${esc(PAY_EN[x.pay] || x.pay)}</span>` +
+        `<span class="a">${fmt2(x.amount)}</span><button type="button" class="del" data-id="${esc(x.id)}" title="Delete" aria-label="Delete ${esc(x.item)}">×</button></li>`).join('')
     : `<li class="empty">${r ? 'No expense' : 'Loading…'}</li>`;
 }
 
@@ -309,24 +315,139 @@ async function loadExpenses(d) {
 }
 
 async function addExpense() {
-  const item = $('expItem').value.trim(), amount = Number($('expAmt').value);
+  hideSug();
+  const item = $('expItem').value.trim();
+  const price = $('expPrice').value === '' ? NaN : Number($('expPrice').value), qty = Number($('expQty').value);
   if (!item) { expMsg('err', 'Enter an item'); $('expItem').focus(); return; }
-  if (!(amount > 0)) { expMsg('err', 'Enter an amount'); $('expAmt').focus(); return; }
+  if (!(price >= 0)) { expMsg('err', 'Enter a price'); $('expPrice').focus(); return; }
+  if (!(qty > 0)) { expMsg('err', 'Quantity must be more than 0'); $('expQty').focus(); return; }
+  const amount = Math.round(price * qty * 100) / 100;
+  if (!(amount > 0)) { expMsg('err', 'Amount must be more than 0'); $('expPrice').focus(); return; }
   const cat = $('expCat').value === NEW_CAT ? '' : $('expCat').value;
   const d = $('date').value, btn = $('expAdd');
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
-    const r = await Api.call({ action: 'expense.add', date: d, item, amount, pay: $('expPay').value, cat, store: $('expStore').value }, settings);
+    const r = await Api.call({ action: 'expense.add', date: d, item, price, qty, amount, pay: $('expPay').value, cat, store: $('expStore').value, shop: $('expShop').value, note: $('expNote').value.trim() }, settings);
     if (!r.ok) throw new Error(r.error || 'Add failed');
     if (d === $('date').value) renderExpenses(r);
-    $('expItem').value = ''; $('expAmt').value = '';
-    expMsg('ok', `Added ${item} ${fmtAmt(amount)}`);
+    // 記住這次的單價，下次同一品項就帶這個價錢
+    const it = itemsList.find(x => x.name === item);
+    if (it) it.last = price;
+    $('expItem').value = ''; $('expPrice').value = ''; $('expQty').value = '1'; $('expNote').value = '';
+    expMsg('ok', `Added ${item}${qty !== 1 ? ` ${qty} × ${fmt2(price)}` : ''} = ${fmt2(amount)}`);
     $('expItem').focus();
   } catch (e) {
     expMsg('err', e.message);
   } finally {
-    btn.disabled = false; btn.textContent = 'Add';
+    btn.disabled = false;
+    renderExpAmt();
   }
+}
+
+// 列表裡品項下面的小字：Coles · 2 × $3.10 · 備註
+function expSub(x) {
+  const parts = [];
+  if (x.shop) parts.push(x.shop);
+  if (x.qty !== '' && x.qty != null && Number(x.qty) !== 1 && x.price !== '' && x.price != null) parts.push(`${x.qty} × ${fmt2(x.price)}`);
+  if (x.note) parts.push(x.note);
+  return parts.length ? `<small>${esc(parts.join(' · '))}</small>` : '';
+}
+
+// 新增按鈕上直接顯示金額（單價 × 數量）
+function renderExpAmt() {
+  const p = Number($('expPrice').value), q = Number($('expQty').value);
+  const amt = $('expPrice').value !== '' && p >= 0 && q > 0 ? Math.round(p * q * 100) / 100 : 0;
+  $('expAdd').textContent = amt ? `Add · ${fmt2(amt)}` : 'Add';
+}
+
+// ---------- 品項建議：打字時列出「品項」分頁裡接近的品項 ----------
+let itemsList = [], sugIdx = -1, sugList = [];
+const defPrice = it => (it.last !== undefined && it.last !== '' ? it.last : it.price);
+
+async function loadItems() {
+  try {
+    const r = await Api.call({ action: 'item.list' }, settings);
+    if (!r.ok) return;
+    itemsList = r.items || [];
+    // 品項的大類也放進分類選單
+    if (r.cats && r.cats.length && $('expNewCat').hidden) { cats = r.cats; renderCats(); }
+  } catch (e) { /* 讀不到品項就只是沒有建議 */ }
+}
+
+function matchItems(q) {
+  q = q.trim().toLowerCase();
+  if (!q) return [];
+  const words = q.split(/\s+/);
+  return itemsList
+    .map(it => {
+      const n = it.name.toLowerCase();
+      if (!words.every(w => n.includes(w))) return null;
+      // 開頭符合的排前面，其次是某個字的開頭符合
+      const score = n.startsWith(q) ? 0 : n.split(/\s+/).some(w => w.startsWith(words[0])) ? 1 : 2;
+      return { it, score };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.score - b.score)
+    .slice(0, 8)
+    .map(x => x.it);
+}
+
+function renderSug() {
+  const box = $('expSug');
+  if (!sugList.length) { hideSug(); return; }
+  box.innerHTML = sugList.map((it, i) => {
+    const p = defPrice(it);
+    return `<li role="option" data-i="${i}" class="${i === sugIdx ? 'on' : ''}" aria-selected="${i === sugIdx}"><span class="sn">${esc(it.name)}</span>` +
+      `${it.cat ? `<span class="sc">${esc(it.cat)}</span>` : ''}<span class="sp">${p !== '' && p != null ? fmt2(p) : ''}</span></li>`;
+  }).join('');
+  box.hidden = false;
+  $('expItem').setAttribute('aria-expanded', 'true');
+}
+
+function hideSug() {
+  $('expSug').hidden = true;
+  $('expItem').setAttribute('aria-expanded', 'false');
+  sugList = []; sugIdx = -1;
+}
+
+// 選了建議：帶入品項、大類、單價，數量 1，接著跳到單價
+function pickSug(it) {
+  $('expItem').value = it.name;
+  if (it.cat) {
+    if (!cats.includes(it.cat)) { cats = cats.concat([it.cat]); }
+    lastCat = it.cat; renderCats();
+  }
+  const p = defPrice(it);
+  $('expPrice').value = p !== '' && p != null ? p : '';
+  $('expQty').value = '1';
+  hideSug();
+  renderExpAmt();
+  const target = $('expPrice').value === '' ? $('expPrice') : $('expQty');
+  target.focus();
+  try { target.select(); } catch (e) {}
+}
+
+function bindSuggest() {
+  const inp = $('expItem');
+  inp.addEventListener('input', () => { sugList = matchItems(inp.value); sugIdx = sugList.length ? 0 : -1; renderSug(); });
+  inp.addEventListener('focus', () => { if (inp.value) { sugList = matchItems(inp.value); sugIdx = sugList.length ? 0 : -1; renderSug(); } });
+  inp.addEventListener('keydown', e => {
+    if (!$('expSug').hidden && sugList.length) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); sugIdx = (sugIdx + 1) % sugList.length; renderSug(); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); sugIdx = (sugIdx - 1 + sugList.length) % sugList.length; renderSug(); return; }
+      if (e.key === 'Escape') { hideSug(); return; }
+      if (e.key === 'Enter' && sugIdx >= 0) { e.preventDefault(); pickSug(sugList[sugIdx]); return; }
+    }
+    if (e.key === 'Enter') { e.preventDefault(); $('expPrice').focus(); }
+  });
+  // 用 pointerdown，才不會被輸入框失去焦點先關掉
+  $('expSug').addEventListener('pointerdown', e => {
+    const li = e.target.closest('li[data-i]');
+    if (!li) return;
+    e.preventDefault();
+    pickSug(sugList[Number(li.dataset.i)]);
+  });
+  inp.addEventListener('blur', () => setTimeout(hideSug, 150));
 }
 
 // 刪除要按兩次：第一次變成「確定刪除？」

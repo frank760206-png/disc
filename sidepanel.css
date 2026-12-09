@@ -920,49 +920,16 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .hchart .grid.zero { stroke: var(--line-strong); }
 .hchart rect.neg { opacity: .55; }
 .hkey .mut { color: var(--muted); margin-right: auto; }
-/* ---------- 支出頁：超市快選收據 ---------- */
-.rcpt { border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 8px; background: var(--panel); padding: 10px 12px 12px; margin: 4px 0 14px; }
-.rcpt[data-store="MC"] { border-top-color: var(--mc); }
-.rcpt[data-store="QV"] { border-top-color: var(--qv); }
-.rcpt h2 { font-size: 14px; margin: 0 0 8px; }
-.rcmeta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
-.rcmeta input[type="date"] { height: 34px; padding: 0 8px; flex: 0 0 auto; }
-.rcmeta select { height: 34px; width: auto; }
-.rcquick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.rcquick .qk { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--fg); font-size: 13px; line-height: 1.2; position: relative; }
-.rcquick .qk:hover { border-color: var(--accent); }
-.rcquick .qk:active { transform: scale(.97); }
-.rcquick .qk.in { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
-.rcquick .qp { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.rcquick .qq { font-style: normal; font-size: 11px; font-weight: 700; color: var(--accent); }
-.rclines { margin-bottom: 8px; }
-.rchead { display: none; }
-.rcline { display: grid; grid-template-columns: 92px 112px minmax(0, 1fr) 28px; grid-template-areas: "name name amt del" "price qty note note"; gap: 6px 6px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
-.rcline:first-of-type, .rchead + .rcline { border-top: 0; }
-.rcline.flash { animation: rcflash .6s ease-out; }
-@keyframes rcflash { from { background: color-mix(in srgb, var(--accent) 18%, transparent); } to { background: transparent; } }
-.rcline .rname { grid-area: name; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
-.rcline .rname small { display: inline-block; margin-left: 6px; font-weight: 400; font-size: 11px; color: var(--muted); }
-.rcline .rprice { grid-area: price; display: flex; align-items: center; gap: 2px; margin: 0; font-weight: 400; }
-.rcline .rprice span { color: var(--muted); font-size: 13px; }
-.rcline .rprice input { width: 100%; min-width: 0; height: 34px; text-align: right; padding: 0 6px; }
-.rcline .rqty { grid-area: qty; display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; }
-.rcline .rqty button { height: 34px; padding: 0; border: 1px solid var(--line-strong); background: var(--bg); color: var(--fg); font-size: 16px; }
-.rcline .rqty button:first-child { border-radius: 6px 0 0 6px; }
-.rcline .rqty button:last-child { border-radius: 0 6px 6px 0; }
-.rcline .rqty input { height: 34px; min-width: 0; width: 100%; text-align: center; border-radius: 0; border-left: 0; border-right: 0; padding: 0; }
-.rcline .ramt { grid-area: amt; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-.rcline .rnote { grid-area: note; height: 34px; min-width: 0; width: 100%; }
-.rcline .rdel { grid-area: del; border: 0; background: transparent; color: var(--muted); font-size: 18px; padding: 0; height: 28px; }
-.rcline .rdel:hover { color: var(--err); }
-.rempty { margin: 0; padding: 6px 0; color: var(--muted); font-size: 13px; }
-.rcmanual { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 120px) auto; gap: 6px; margin-bottom: 10px; }
-.rcmanual input, .rcmanual select { height: 34px; min-width: 0; }
-.rcfoot { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line-strong); font-size: 13px; color: var(--muted); }
-.rcfoot b { font-size: 18px; color: var(--fg); margin-left: 6px; font-variant-numeric: tabular-nums; }
 .dtable td small.isub { display: block; font-size: 11px; color: var(--muted); }
-@media (min-width: 640px) {
-  .rchead { display: grid; grid-template-columns: minmax(0, 1.5fr) 96px 116px 80px minmax(0, 1fr) 28px; gap: 8px; font-size: 11px; color: var(--muted); padding-bottom: 4px; border-bottom: 1px solid var(--line-strong); }
-  .rchead span:nth-child(4) { text-align: right; }
-  .rcline { grid-template-columns: minmax(0, 1.5fr) 96px 116px 80px minmax(0, 1fr) 28px; grid-template-areas: "name price qty amt note del"; gap: 8px; padding: 6px 0; }
-}
+/* 營業額頁的支出：品項打字建議、單價 × 數量 */
+.expadd .acwrap { grid-column: 1 / -1; position: relative; }
+.expadd .expnote { grid-column: 1 / -1; }
+.expadd .inl label { width: auto; min-width: 2.6em; }
+.acsug { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: 4px; list-style: none; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .14); max-height: 260px; overflow-y: auto; }
+.acsug li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.acsug li.on, .acsug li:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.acsug .sn { overflow-wrap: anywhere; }
+.acsug .sc { font-size: 11px; color: var(--muted); }
+.acsug .sp { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.5em; text-align: right; }
+.explist .n small { display: block; font-size: 11px; color: var(--muted); }
+.expadd #expStore { grid-column: auto; }

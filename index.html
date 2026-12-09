@@ -233,11 +233,17 @@
       <div class="sechead"><h2>Expense</h2><b id="expTotal">$0</b></div>
       <div class="revbox expbox" id="expBox">
         <div class="expadd">
-          <input id="expItem" type="text" maxlength="60" placeholder="Item, e.g. milk" aria-label="Item">
+          <div class="acwrap">
+            <input id="expItem" type="text" maxlength="60" placeholder="Item — type to search, e.g. m" aria-label="Item" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="expSug" aria-expanded="false">
+            <ul id="expSug" class="acsug" role="listbox" hidden></ul>
+          </div>
           <select id="expCat" aria-label="Category"></select>
-          <input id="expAmt" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Amount" aria-label="Amount">
+          <select id="expShop" aria-label="Shop"><option value="">Shop —</option><option>Coles</option><option>Woolworths</option></select>
+          <div class="inl"><label for="expPrice">Price</label><input id="expPrice" class="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+          <div class="inl"><label for="expQty">Qty</label><input id="expQty" class="amount" type="number" min="0" step="1" inputmode="decimal" value="1"></div>
           <select id="expPay" aria-label="Payment"><option value="現金">Cash</option><option value="刷卡">Card</option><option value="轉帳">Transfer</option></select>
           <select id="expStore" aria-label="Store"></select>
+          <input id="expNote" class="expnote" type="text" maxlength="80" placeholder="Note (optional)" aria-label="Note">
         </div>
         <div class="expnewcat" id="expNewCat" hidden>
           <input id="expCatName" type="text" maxlength="20" placeholder="New category" aria-label="New category">
@@ -270,25 +276,6 @@
   <!-- 支出 -->
   <section id="spend" class="spend" hidden>
     <div class="spendwrap">
-      <section class="rcpt" id="rcpt" aria-label="New receipt">
-        <h2>New receipt</h2>
-        <div class="rcmeta">
-          <input type="date" id="rcDate" aria-label="Date">
-          <div class="seg small" id="rcStore" aria-label="Store"></div>
-          <div class="seg small" id="rcShop" aria-label="Shop"></div>
-          <select id="rcPay" aria-label="Payment"><option value="刷卡">Card</option><option value="現金">Cash</option><option value="轉帳">Transfer</option></select>
-        </div>
-        <div class="rcquick" id="rcQuick"><span class="hint">Loading items…</span></div>
-        <div class="rclines" id="rcLines"></div>
-        <div class="rcmanual">
-          <input id="rcNewItem" type="text" maxlength="60" placeholder="Other item" aria-label="Other item">
-          <select id="rcNewCat" aria-label="Category"></select>
-          <button type="button" id="rcAddLine" class="ghost">Add line</button>
-        </div>
-        <div class="rcfoot"><span id="rcCount"></span><span>Total <b id="rcTotal">$0</b></span></div>
-        <button type="button" id="rcSubmit" class="primary wide" disabled>Submit receipt</button>
-        <div id="rcMsg" class="msg" hidden></div>
-      </section>
       <header class="mhead">
         <div class="mnav">
           <button type="button" id="spPrev" class="icon" title="Previous month" aria-label="Previous month">‹</button>
@@ -416,7 +403,6 @@
   <script src="revenue.js?v=15"></script>
   <script src="months.js?v=9"></script>
   <script src="spend.js?v=10"></script>
-  <script src="receipt.js?v=1"></script>
   <script src="wages.js?v=2"></script>
   <script src="home.js?v=1"></script>
   <script src="loan.js?v=7"></script>

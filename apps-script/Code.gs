@@ -104,7 +104,6 @@ function doPost(e) {
     if (action === 'expense.list') return json(expenseList(data));
     if (action === 'expense.add') return json(expenseAdd(data));
     if (action === 'item.list') return json(itemList());
-    if (action === 'expense.addMany') return json(expenseAddMany(data));
     if (action === 'expense.delete') return json(expenseDelete(data));
     if (action === 'expense.range') return json(expenseRange(data));
     if (action === 'expense.addCat') return json(expenseAddCat(data));
@@ -956,9 +955,13 @@ function expenseAdd(data) {
   const date = String(data.date || '');
   parseDay(date);
   const item = String(data.item || '').trim().slice(0, 60);
-  const amount = Number(data.amount);
-  if (!item) throw new Error('請填寫項目');
-  if (!isFinite(amount) || amount <= 0) throw new Error('金額要大於 0');
+  // 有單價、數量就用單價 × 數量；沒有就用直接填的金額
+  const hasPQ = data.price !== undefined && data.price !== '' && data.qty !== undefined && data.qty !== '';
+  const price = hasPQ ? Number(data.price) : '', qty = hasPQ ? Number(data.qty) : '';
+  if (hasPQ && (!isFinite(price) || price < 0 || !isFinite(qty) || qty <= 0)) throw new Error('Check the price and quantity');
+  const amount = hasPQ ? Math.round(price * qty * 100) / 100 : Number(data.amount);
+  if (!item) throw new Error('Enter an item');
+  if (!isFinite(amount) || amount <= 0) throw new Error('Amount must be more than 0');
   const pay = ['現金', '刷卡', '轉帳'].indexOf(data.pay) >= 0 ? data.pay : '現金';
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = getExpenseSheet(ss, true);
@@ -966,11 +969,14 @@ function expenseAdd(data) {
   const raw = String(data.cat || '').trim().slice(0, 20);
   const cat = CAT_RENAME[raw] || raw; // 舊畫面還留著中文分類時，照樣存成英文
   const store = String(data.store || '').trim().slice(0, 20); // 空白＝共用
-  sheet.appendRow([date, safe(item), amount, pay, safe(String(data.name || '')), new Date(), id, safe(cat), safe(store)]);
+  const shop = String(data.shop || '').trim().slice(0, 30);
+  const note = String(data.note || '').trim().slice(0, 80);
+  sheet.appendRow([date, safe(item), amount, pay, safe(String(data.name || '')), new Date(), id, safe(cat), safe(store),
+    safe(shop), hasPQ ? Math.round(price * 100) / 100 : '', hasPQ ? qty : '', safe(note)]);
   return expenseList({ date });
 }
 
-// ===================== 超市快選：品項清單、一張收據一次送出 =====================
+// ===================== 超市快選：品項清單（輸入品項時的建議） =====================
 const ITEM_SHEET = '品項';
 const ITEM_HEADERS = ['品項名稱', '大類', '預設單價'];
 const ITEM_SEED = [
@@ -1016,35 +1022,6 @@ function itemList() {
   const cats = expenseCats().slice();
   items.forEach(x => { if (x.cat && cats.indexOf(x.cat) < 0) cats.push(x.cat); });
   return { ok: true, items, cats, shops: SHOPS };
-}
-
-// 一張收據：上方的日期、店別、店家套用到每一行
-function expenseAddMany(data) {
-  const date = String(data.date || '');
-  parseDay(date);
-  const store = String(data.store || '').trim().slice(0, 20);
-  const shop = String(data.shop || '').trim().slice(0, 30);
-  const pay = ['現金', '刷卡', '轉帳'].indexOf(data.pay) >= 0 ? data.pay : '刷卡';
-  const lines = Array.isArray(data.lines) ? data.lines.slice(0, 60) : [];
-  if (!lines.length) throw new Error('Add at least one item');
-  const rows = [];
-  const now = new Date(), by = safe(String(data.name || ''));
-  lines.forEach((l, i) => {
-    const item = String(l.item || '').trim().slice(0, 60);
-    const price = Number(l.price), qty = Number(l.qty);
-    if (!item) throw new Error(`Line ${i + 1}: enter an item`);
-    if (!isFinite(price) || price < 0) throw new Error(`${item}: price must be 0 or more`);
-    if (!isFinite(qty) || qty <= 0) throw new Error(`${item}: quantity must be more than 0`);
-    const amount = Math.round(price * qty * 100) / 100;
-    if (amount <= 0) throw new Error(`${item}: amount must be more than 0`);
-    const cat = String(l.cat || '').trim().slice(0, 20);
-    rows.push([date, safe(item), amount, pay, by, now, Utilities.getUuid().slice(0, 8), safe(CAT_RENAME[cat] || cat), safe(store),
-      safe(shop), Math.round(price * 100) / 100, qty, safe(String(l.note || '').trim().slice(0, 80))]);
-  });
-  const sheet = getExpenseSheet(SpreadsheetApp.getActiveSpreadsheet(), true);
-  sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
-  const total = Math.round(rows.reduce((a, r) => a + r[2], 0) * 100) / 100;
-  return { ok: true, count: rows.length, total };
 }
 
 function expenseDelete(data) {

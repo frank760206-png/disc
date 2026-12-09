@@ -44,12 +44,6 @@ async function shown(settings) {
   P.settings = settings;
   await bind();
   go(P.month || thisMonth());
-  if (window.Receipt) Receipt.shown(settings);
-}
-
-// 收據送出後：如果是正在看的月份就重新讀
-function reload(date) {
-  if (P.month && date && date.slice(0, 7) === P.month) go(P.month);
 }
 
 async function go(k) {
@@ -170,5 +164,5 @@ async function del(id, btn) {
   }
 }
 
-window.Spend = { reload, shown };
+window.Spend = { shown };
 })();
