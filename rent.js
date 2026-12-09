@@ -290,10 +290,10 @@ function details(room, info) {
       rows.forEach(({ t, v }) => {
         if (v) { h += `<li class="rvac"><div><b>Vacant</b> <span class="hint">${fdy(v.from)} – ${v.open ? 'now' : fdy(v.to)} · ${v.days}d</span></div></li>`; return; }
         const end = t.end || S.data.today;
-        h += `<li><div><b>${esc(t.tenant)}</b> <span class="hint">${fdy(t.start)} – ${t.end ? fdy(t.end) : 'now'} · ${stayLen(t.start, end < t.start ? t.start : end)}</span></div>`;
+        const bond = t.segs.map(s => s.bond).filter(b => b !== '' && b != null).pop();
+        h += `<li><div><b>${esc(t.tenant)}</b> <span class="hint">${fdy(t.start)} – ${t.end ? fdy(t.end) : 'now'} · ${stayLen(t.start, end < t.start ? t.start : end)}${bond != null ? ` · bond ${aud(bond)}` : ''}</span></div>`;
         t.segs.forEach(s => {
-          const tag = s.bond !== '' && s.bond != null ? ` · bond ${aud(s.bond)}` : '';
-          h += `<div class="rseg"><span>${fd(s.start)} → ${aud(s.rent)}/wk${tag}${s.paidFrom ? ` · paid to ${fd(s.paidFrom)} at start` : ''}${s.note ? ` · ${esc(s.note)}` : ''}</span>
+          h += `<div class="rseg"><span>${fd(s.start)} → ${aud(s.rent)}/wk${s.note ? ` · ${esc(s.note)}` : ''}</span>
             <span><button type="button" class="link" data-act="edit" data-id="${s.id}" data-room="${code}">Edit</button>${delBtn('lease:' + s.id)}</span></div>`;
         });
         h += '</li>';
