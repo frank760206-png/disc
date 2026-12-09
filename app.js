@@ -80,6 +80,63 @@ const App = (() => {
     else if (t === 'sched') Sched.start(settings);
   }
 
+  // ---------- 下拉重新整理（手機）：在最上面往下拉、放開就重新讀這一頁 ----------
+  // 排班頁有拖拉排班，容易誤觸，所以不用；排班頁可以用選單裡的 Reload
+  function refreshTab() {
+    if (tab === 'home') Home.shown(settings);
+    else if (tab === 'rev') Rev.refresh();
+    else if (tab === 'spend') Spend.shown(settings);
+    else if (tab === 'wages') Wages.shown(settings);
+    else if (tab === 'loan') Loan.shown(settings);
+  }
+  function setupPullRefresh() {
+    const ind = document.createElement('div');
+    ind.className = 'ptr';
+    ind.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(ind);
+    const PULL = 70;
+    let y0 = null, dy = 0, scroller = null;
+    const scrollParent = el => {
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        const oy = getComputedStyle(n).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+      }
+      return document.scrollingElement || document.documentElement;
+    };
+    const reset = () => { y0 = null; dy = 0; ind.classList.remove('show', 'ready'); ind.style.transform = ''; };
+    document.addEventListener('touchstart', e => {
+      if (tab === 'sched' || !$('setup').hidden || !$('pop').hidden || e.touches.length !== 1) return;
+      if (e.target.closest('.acsug')) return;
+      scroller = scrollParent(e.target);
+      if (scroller.scrollTop > 0) return;
+      y0 = e.touches[0].clientY; dy = 0;
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+      if (y0 === null) return;
+      dy = e.touches[0].clientY - y0;
+      if (dy <= 0 || scroller.scrollTop > 0) { reset(); return; }
+      e.preventDefault(); // 不要讓整頁跟著彈
+      const d = Math.min(dy * 0.5, PULL + 20);
+      ind.classList.add('show');
+      ind.classList.toggle('ready', dy >= PULL);
+      ind.textContent = dy >= PULL ? '↻ Release to refresh' : '↓ Pull to refresh';
+      ind.style.transform = `translate(-50%, ${d}px)`;
+    }, { passive: false });
+    document.addEventListener('touchend', () => {
+      if (y0 === null) return;
+      const go = dy >= PULL;
+      reset();
+      if (!go) return;
+      ind.textContent = 'Refreshing…';
+      ind.classList.add('show', 'busy');
+      ind.style.transform = 'translate(-50%, 40px)';
+      refreshTab();
+      setTimeout(() => { ind.classList.remove('show', 'busy'); ind.style.transform = ''; }, 900);
+    });
+    document.addEventListener('touchcancel', reset);
+  }
+  setupPullRefresh();
+
   // 排班頁：分頁切換放到員工列表上方、⚙ 放到行事曆工具列，騰出上方空間給行事曆
   // 每一頁都用上方同一排分頁切換（排班頁也一樣）
   function placeTabs() {

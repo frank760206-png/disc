@@ -948,3 +948,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .explist li.erow .v { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .explist li.erow .a { min-width: 0; font-size: 13px; }
 .explist li.erow .del { padding: 2px 2px; }
+/* 下拉重新整理的提示 */
+.ptr { position: fixed; top: 0; left: 50%; transform: translate(-50%, -60px); z-index: 60; padding: 6px 14px; border-radius: 999px; background: var(--panel); color: var(--muted); border: 1px solid var(--line-strong); box-shadow: 0 4px 14px rgba(0, 0, 0, .12); font-size: 13px; pointer-events: none; opacity: 0; transition: opacity .15s; white-space: nowrap; }
+.ptr.show { opacity: 1; }
+.ptr.ready, .ptr.busy { color: var(--accent); border-color: var(--accent); }

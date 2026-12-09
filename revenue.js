@@ -112,8 +112,10 @@ function shown() {
   setTimeout(() => $('eftpos').focus(), 0);
 }
 
+// 重新讀取這天的營業額、薪資、支出，還有品項清單（下拉重新整理會用到）
 function refresh() {
   if ($('date').value) setDate($('date').value);
+  loadItems();
 }
 
 // ---------- 日期 ----------
