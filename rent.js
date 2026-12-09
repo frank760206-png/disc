@@ -9,7 +9,7 @@ const SYS_START = '2026-12-01';   // 系統記錄開始：之前的空房不算
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const r2 = n => Math.round(n * 100) / 100;
-const aud = n => { const v = Math.abs(r2(n || 0)); const f = v % 1 ? 2 : 0; return (n < 0 ? '−$' : '$') + v.toLocaleString('en-AU', { minimumFractionDigits: f, maximumFractionDigits: f }); };
+const aud = n => (Math.round(n || 0) < 0 ? '−$' : '$') + Math.abs(Math.round(n || 0)).toLocaleString('en-AU');
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const diffDays = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
 const fd = s => s ? `${Number(s.slice(8))} ${MON[Number(s.slice(5, 7)) - 1]}` : '';
@@ -82,7 +82,7 @@ function payState(t, room, all) {
     owed = r2(Math.max(0, owed - credit));
   }
   const ahead = diffDays(today, paidTo);
-  const status = late > 0 ? 'late' : ahead >= 7 ? 'ahead' : 'ok';
+  const status = late > 0 ? 'late' : 'ok';
   return { paidTo, credit, late: Math.max(0, late), owed, ahead, status, last: pays[pays.length - 1] || null };
 }
 
@@ -187,6 +187,7 @@ function render() {
   const thisYm = todayStr().slice(0, 7);
   $('rentNext').disabled = S.ym >= thisYm;
 
+  $('rentCal').innerHTML = calendar();
   let h = '';
   d.rooms.forEach(room => { h += roomCard(room, roomInfo(room.code), st); });
   h += sharedCard(st);
@@ -204,26 +205,20 @@ function roomCard(room, info, st) {
     const until = S.data.today;
     body += `<div class="rtenant"><b>${esc(cur.tenant)}</b><span class="hint">since ${fdy(cur.start)} · ${stayLen(cur.start, until)}</span></div>`;
     const cls = pay.status;
-    let line = `Paid to <b class="nw">${fdy(pay.paidTo)}</b>`;
-    if (cls === 'late') line += `<span class="rtag">${pay.late}d late · owes ${aud(pay.owed)}</span>`;
-    else if (cls === 'ahead') line += `<span class="rtag">${Math.floor(pay.ahead / 7)}w ahead</span>`;
-    if (pay.credit > 0 && cls !== 'late') line += `<span class="hint"> +${aud(pay.credit)} credit</span>`;
-    if (cur.end) line += `<span class="hint"> · leaving ${fd(cur.end)}</span>`;
-    body += `<div class="rpaid ${cls}">${line}</div>`;
+    body += `<div class="rpaid ${cls}"><b>${cls === 'late' ? 'Delay' : 'Paid'}</b>${cur.end ? `<span class="hint"> · leaving ${fd(cur.end)}</span>` : ''}</div>`;
   } else {
     const v = info.vac.find(x => x.open);
     body += `<div class="rtenant vacant"><b>Vacant</b>${v ? `<span class="hint">${v.days} day${v.days > 1 ? 's' : ''}</span>` : ''}</div>`;
     if (info.next) body += `<div class="hint">Next: ${esc(info.next.tenant)} from ${fdy(info.next.start)}</div>`;
   }
-  body += `<div class="rmonth"><div><span>In</span><b>${aud(p.in)}</b></div><div><span>Out</span><b>${aud(p.out + p.share)}</b></div><div><span>Net</span><b class="${p.net < 0 ? 'neg' : ''}">${aud(p.net)}</b></div></div>`;
-  if (pay && pay.last) body += `<div class="hint">Last paid ${fd(pay.last.date)} · ${aud(pay.last.amount)} ${esc(pay.last.pay)}</div>`;
+  body += `<div class="rmonth"><div><span>In</span><b>${aud(p.in)}</b></div><div><span>Out</span><b>${aud(p.out + p.share)}</b></div><div><span>Net</span><b class="${p.net < 0 ? 'neg' : ''}">${aud(p.net)}</b></div><div><span>Last paid</span><b>${pay && pay.last ? fd(pay.last.date) : '—'}</b></div></div>`;
 
   const rent = info.seg ? `${aud(info.seg.rent)}/wk` : '';
   const btns = cur || info.next
     ? `<button type="button" class="primary" data-act="pay" data-room="${room.code}">＋ Payment</button>`
     : `<button type="button" class="primary" data-act="lease" data-room="${room.code}">＋ Tenant</button>`;
   return `<article class="rcard ${cur ? pay.status : 'vacant'}${open ? ' open' : ''}" data-room="${room.code}">
-    <header><h3>${esc(room.name)}</h3><span class="rrent">${rent}</span></header>
+    <header><h3>${esc(room.name)}<span class="rrent">${rent}</span></h3></header>
     ${body}
     <div class="ract">${btns}<button type="button" class="ghost" data-act="exp" data-room="${room.code}">＋ Expense</button><button type="button" class="ghost more" data-act="open" data-room="${room.code}">Details ${open ? '▾' : '▸'}</button></div>
     ${formFor(room.code)}
@@ -236,12 +231,45 @@ function sharedCard(st) {
   const open = S.open === code;
   const n = S.data.rooms.length || 1;
   return `<article class="rcard shared${open ? ' open' : ''}" data-room="${code}">
-    <header><h3>Shared</h3><span class="rrent hint">split ÷${n}</span></header>
+    <header><h3>Shared<span class="rrent hint">split ÷${n}</span></h3></header>
     <div class="rmonth"><div><span>Out</span><b>${aud(st.shared)}</b></div><div><span>Per room</span><b>${aud(st.shared / n)}</b></div></div>
     <div class="ract"><button type="button" class="ghost" data-act="exp" data-room="${code}">＋ Expense</button><button type="button" class="ghost more" data-act="open" data-room="${code}">Details ${open ? '▾' : '▸'}</button></div>
     ${formFor(code)}
     ${open ? details(null, null) : ''}
   </article>`;
+}
+
+// 月曆：這個月按週（一～日）排，每週每間房一格：✓ 已付、✗ 沒付、– 空房、○ 還沒到
+function calendar() {
+  const today = S.data.today;
+  const first = S.ym + '-01';
+  const last = addDays(addMonths(S.ym, 1) + '-01', -1);
+  const dow = (new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7;
+  let ws = addDays(first, -dow);
+  const weeks = [];
+  while (ws <= last) { weeks.push([ws, addDays(ws, 6)]); ws = addDays(ws, 7); }
+  const rooms = S.data.rooms.map(r => {
+    const ts = tenancies(r.code);
+    return { r, ts: ts.map((t, i) => ({ t, pay: payState(t, r.code, { prev: ts[i - 1], next: ts[i + 1] }) })) };
+  });
+  let h = `<table class="rcal"><thead><tr><th>Week</th>${rooms.map(x => `<th>${esc(x.r.name)}</th>`).join('')}</tr></thead><tbody>`;
+  weeks.forEach(([a, b]) => {
+    const lbl = a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${fd(b)}` : `${fd(a)} – ${fd(b)}`;
+    h += `<tr class="${a <= today && today <= b ? 'now' : ''}"><td>${lbl}</td>`;
+    rooms.forEach(x => {
+      const hit = x.ts.find(({ t }) => t.start <= b && (!t.end || t.end >= a));
+      let c = 'vac', s = '–';
+      if (hit) {
+        const need = b < today ? (hit.t.end && hit.t.end < b ? hit.t.end : b) : null;
+        if (need) { c = hit.pay.paidTo >= need ? 'yes' : 'no'; s = c === 'yes' ? '✓' : '✗'; }
+        else if (a <= today) { c = hit.pay.paidTo >= today ? 'yes' : 'no'; s = c === 'yes' ? '✓' : '✗'; }
+        else { c = hit.pay.paidTo >= a ? 'yes' : 'todo'; s = c === 'yes' ? '✓' : '○'; }
+      }
+      h += `<td class="${c}">${s}</td>`;
+    });
+    h += '</tr>';
+  });
+  return h + '</tbody></table>';
 }
 
 // 明細：依月份的紀錄、房客歷史、空房、租約管理
@@ -326,7 +354,6 @@ function formFor(code) {
         <div><label>Paid by</label><div class="seg small paysw"><button type="button" data-pay="Cash" class="${f.pay === 'Cash' ? 'on' : ''}">Cash</button><button type="button" data-pay="Transfer" class="${f.pay === 'Transfer' ? 'on' : ''}">Transfer</button></div></div>
       </div>
       <label>Note</label><input name="note" type="text" maxlength="100">
-      ${inc ? `<div class="hint" data-preview>${previewPay(code, Number(amt) || 0)}</div>` : ''}
       ${btns}${msg}</form>`;
   }
   if (f.kind === 'lease') {
@@ -364,19 +391,6 @@ function formFor(code) {
   return '';
 }
 
-// 收款預覽：存了這筆後會繳到哪天
-function previewPay(code, amount) {
-  const info = roomInfo(code);
-  const t = info.cur || info.next;
-  if (!t) return '';
-  const idx = info.ts.indexOf(t);
-  const save = S.data.records;
-  S.data.records = save.concat([{ room: code, type: 'income', date: S.data.today, amount }]);
-  const after = payState(t, code, { prev: info.ts[idx - 1], next: info.ts[idx + 1] });
-  S.data.records = save;
-  return amount > 0 ? `Paid to → <b>${fdy(after.paidTo)}</b>${after.credit > 0 ? ` (+${aud(after.credit)} credit)` : ''}` : '';
-}
-
 // 分類選「＋ New…」：換成輸入框，存的時候後台會順便加進分類表
 function onChange(e) {
   const el = e.target;
@@ -387,10 +401,6 @@ function onChange(e) {
     inp.focus();
   }
 }
-document.addEventListener('input', e => {
-  const f = e.target.closest && e.target.closest('.rform[data-kind="pay"]');
-  if (f && e.target.name === 'amount') f.querySelector('[data-preview]').innerHTML = previewPay(S.form.room, Number(e.target.value) || 0);
-});
 
 function readForm(form) {
   const o = {};

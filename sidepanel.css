@@ -972,22 +972,29 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .rcard { --s: var(--line-strong); border: 1px solid var(--line); border-left: 4px solid var(--s); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; background: var(--bg); min-width: 0; }
 .rcard.ok { --s: var(--ok); }
 .rcard.late { --s: var(--err); }
-.rcard.ahead { --s: var(--accent); }
 .rcard.vacant { --s: var(--warn); }
 .rcard.shared { --s: var(--muted); border-left-style: dashed; }
 .rcard.open { grid-column: 1 / -1; }
 .rcard header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .rcard h3 { margin: 0; font-size: 16px; }
-.rrent { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rrent { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 8px; color: var(--muted); }
+.rcal { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; border: 1px solid var(--line); border-radius: 8px; }
+.rcal th { font-size: 11px; color: var(--muted); font-weight: 500; padding: 5px 4px; border-bottom: 1px solid var(--line-strong); }
+.rcal td { padding: 5px 4px; border-bottom: 1px solid var(--line); font-weight: 700; }
+.rcal td:first-child, .rcal th:first-child { text-align: left; font-weight: 500; color: var(--muted); padding-left: 10px; white-space: nowrap; }
+.rcal tr.now td { background: var(--panel); }
+.rcal tr.now td:first-child { color: var(--fg); font-weight: 700; }
+.rcal .yes { color: var(--ok); }
+.rcal td.no { color: var(--err); background: var(--err-bg); }
+.rcal .vac, .rcal .todo { color: var(--muted); font-weight: 400; }
 .rtenant { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
 .rtenant.vacant b { color: var(--warn); }
 .rpaid { padding: 4px 8px; border-radius: 6px; background: var(--panel); }
 .rpaid.ok { background: var(--ok-bg); color: var(--ok); }
 .rpaid.late { background: var(--err-bg); color: var(--err); }
-.rpaid.ahead { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
 .rpaid .hint { color: inherit; opacity: .8; }
 .rtag { font-size: 11px; font-weight: 700; margin-left: 6px; white-space: nowrap; }
-.rmonth { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; font-variant-numeric: tabular-nums; }
+.rmonth { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; font-variant-numeric: tabular-nums; }
 .rmonth > div { display: flex; flex-direction: column; min-width: 0; }
 .rmonth span { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rmonth b { font-size: 14px; white-space: nowrap; }
