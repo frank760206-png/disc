@@ -847,9 +847,9 @@ function col(n) {
 const EXPENSE_SHEET = '支出';
 // 前 9 欄是原本的格式；後 4 欄是超市快選加的（店家、單價、數量、備註），舊資料留空
 const EXPENSE_HEADERS = ['日期', '項目', '金額', '付款方式', '填寫人', '記錄時間', 'ID', '分類', '店', '店家', '單價', '數量', '備註'];
-const EXPENSE_CATS = ['Ingredients', 'Equipment']; // 預設分類，使用者可以再新增
+const EXPENSE_CATS = ['Ingredients', 'Packaging', 'Equipment']; // 預設分類，使用者可以再新增
 const CAT_SHEET = '支出分類'; // 一列一個分類，App 的下拉選單照這裡的順序
-const CAT_RENAME = { '材料': 'Ingredients', '設備': 'Equipment' }; // 搬到試算表時順便改成英文
+const CAT_RENAME = { '材料': 'Ingredients', '食材': 'Ingredients', '包材': 'Packaging', '設備': 'Equipment' }; // 分類一律用英文
 
 function getExpenseSheet(ss, create) {
   const s = ss.getSheetByName(EXPENSE_SHEET);
@@ -981,8 +981,8 @@ function expenseAdd(data) {
 const ITEM_SHEET = '品項';
 const ITEM_HEADERS = ['品項名稱', '大類', '預設單價'];
 const ITEM_SEED = [
-  ['Milk 2L', '食材', 3.1], ['Milk 3L', '食材', 4.5], ['White Sugar 2kg', '食材', 2.85], ['White Sugar 3kg', '食材', 4.25],
-  ['Self Raising Flour 1kg', '食材', 1.4], ['Unsalted Butter 500g', '食材', 6.4], ['Yakult 10pk', '食材', 7.7], ['Cleaning Supplies', '包材', '']
+  ['Milk 2L', 'Ingredients', 3.1], ['Milk 3L', 'Ingredients', 4.5], ['White Sugar 2kg', 'Ingredients', 2.85], ['White Sugar 3kg', 'Ingredients', 4.25],
+  ['Self Raising Flour 1kg', 'Ingredients', 1.4], ['Unsalted Butter 500g', 'Ingredients', 6.4], ['Yakult 10pk', 'Ingredients', 7.7], ['Cleaning Supplies', 'Packaging', '']
 ];
 const SHOP_SHEET = '店家'; // 一列一個店家，App 的店家選單照這裡的順序
 const SHOP_SEED = ['Coles', 'Woolworths'];
@@ -1030,6 +1030,9 @@ function getItemSheet(ss) {
   sh.setColumnWidth(1, 200);
   sh.getRange(1, 1, sh.getMaxRows(), 2).setNumberFormat('@');
   sh.getRange(2, 1, ITEM_SEED.length, 3).setValues(ITEM_SEED);
+  // 試用品項用到的分類（Packaging）也加進「支出分類」
+  const cats = expenseCats(), cs = getCatSheet(ss);
+  ITEM_SEED.forEach(r => { if (cats.indexOf(r[1]) < 0) { cats.push(r[1]); cs.appendRow([r[1]]); } });
   return sh;
 }
 
@@ -1043,7 +1046,8 @@ function itemList() {
     const name = String(r[0]).trim();
     if (!name || items.some(x => x.name === name)) return;
     const p = r[2] === '' || r[2] === null ? '' : Number(r[2]);
-    items.push({ name, cat: String(r[1] || '').trim(), price: isFinite(p) ? p : '' });
+    const c = String(r[1] || '').trim();
+    items.push({ name, cat: CAT_RENAME[c] || c, price: isFinite(p) ? p : '' });
   });
   // 上次單價：支出裡同一品項、有填單價的最新一筆（日期最新，同一天看記錄時間）
   const last = {};
