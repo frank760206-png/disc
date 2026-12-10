@@ -8,6 +8,8 @@ const REV = ['eftpos', 'cash', 'panda', 'pandaPay', 'uber', 'doordash'];
 let settings, bound = false, existRev = false, daySeq = 0, expSeq = 0, paySeq = 0;
 let filled = null;   // 營業額的填寫日期和填寫人 { at, by }
 let staff = [];      // 員工名單（排班頁設定的員工）
+let staffHist = new Map();   // 最近發過薪的人：名字 → 最後一次（日期、各方式金額），新的在前
+let pSug = [], pSugIdx = -1;
 const PAY_IN = [['payCash', 'Cash'], ['payTr', 'Transfer'], ['paySuper', 'Super'], ['payAnnual', 'Annual']];
 let payGroups = new Map(); // 這天這間店，每個人已經記的薪資
 let store = '';       // 目前在看哪間店（MC／QV）
@@ -30,6 +32,7 @@ function switchStore(c) {
   chrome.storage.local.set({ revStore: store });
   renderStores();
   setDate($('date').value || todayStr());
+  loadStaffHist();
 }
 
 async function start(s) {
@@ -50,13 +53,14 @@ async function start(s) {
       const b = e.target.closest('button[data-id]');
       if (b) delPay(b.dataset.id, b);
     });
-    $('payStaff').addEventListener('change', () => { pickStaff(); if ($('payStaff').value) $('payCash').focus(); });
+    bindStaffSuggest();
     // 點列表裡的人＝叫出來改
     $('payList').addEventListener('click', e => {
       if (e.target.closest('button')) return;
       const li = e.target.closest('li[data-staff]');
       if (!li) return;
       $('payStaff').value = li.dataset.staff;
+      hidePaySug();
       pickStaff();
       $('payCash').focus();
     });
@@ -102,6 +106,7 @@ async function start(s) {
     });
     loadItems();
   }
+  loadStaffHist();
   renderCats();
   Months.start(settings, setDate);
   setDate($('date').value || todayStr());
@@ -116,6 +121,7 @@ function shown() {
 function refresh() {
   if ($('date').value) setDate($('date').value);
   loadItems();
+  loadStaffHist();
 }
 
 // ---------- 日期 ----------
@@ -172,7 +178,6 @@ async function setDate(d) {
   // 只拿員工名單，不跟排班比對
   if (sched.status === 'fulfilled' && sched.value.ok) {
     staff = (sched.value.staff || []).map(p => p.name).filter(Boolean);
-    renderStaffOpts();
   }
 }
 
@@ -190,11 +195,90 @@ function setDayState(state, err) {
   rb.classList.toggle('update', existRev);
 }
 
-// 員工下拉：排班頁設定的員工
-function renderStaffOpts() {
-  const cur = $('payStaff').value;
-  $('payStaff').innerHTML = `<option value="">Select staff</option>` + staff.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-  if (cur && staff.includes(cur)) $('payStaff').value = cur;
+// ---------- 薪資：名字自己打，從最近發過薪的人裡找 ----------
+// 讀最近半年的發薪紀錄：每個人最後一次在這間店的金額（沒在這間店發過就用其他店的）
+async function loadStaffHist() {
+  try {
+    const to = todayStr(), from = addDays(to, -183);
+    const r = await Api.call({ action: 'pay.range', from, to }, settings);
+    if (!r.ok) return;
+    const m = new Map();
+    (r.items || []).slice().reverse().forEach(x => {
+      let h = m.get(x.staff);
+      if (!h) m.set(x.staff, (h = {}));
+      const k = x.store === store ? 'here' : 'other';
+      if (!h[k]) h[k] = { date: x.date, store: x.store, by: {} };
+      if (h[k].date === x.date && h[k].store === x.store) h[k].by[x.method] = (h[k].by[x.method] || 0) + x.amount;
+    });
+    staffHist = new Map([...m].map(([n, h]) => [n, h.here || h.other]).sort((a, b) => (a[1].date < b[1].date ? 1 : -1)));
+  } catch (e) { /* 讀不到就只是沒有建議 */ }
+}
+
+function staffNames() {
+  const out = [...staffHist.keys()];
+  staff.forEach(n => { if (!staffHist.has(n)) out.push(n); });
+  return out;
+}
+
+function matchStaff(q) {
+  q = q.trim().toLowerCase();
+  const names = staffNames();
+  if (!q) return names.slice(0, 8);
+  return names
+    .map(n => { const l = n.toLowerCase(); return l.includes(q) ? { n, s: l.startsWith(q) ? 0 : 1 } : null; })
+    .filter(Boolean).sort((a, b) => a.s - b.s).slice(0, 8).map(x => x.n);
+}
+
+const lastLine = h => h ? U.PAY_METHODS.filter(m => h.by[m]).map(m => `${m === 'Transfer' ? 'Tr' : m} ${fmtAmt(h.by[m])}`).join(' · ') + ` · ${Number(h.date.slice(5, 7))}/${Number(h.date.slice(8))}` : '';
+
+function renderPaySug() {
+  const box = $('paySug');
+  if (!pSug.length) { hidePaySug(); return; }
+  box.innerHTML = pSug.map((n, i) => `<li role="option" data-i="${i}" class="${i === pSugIdx ? 'on' : ''}" aria-selected="${i === pSugIdx}"><span class="sn">${esc(n)}</span><span class="sc">${esc(lastLine(staffHist.get(n)))}</span></li>`).join('');
+  box.hidden = false;
+  $('payStaff').setAttribute('aria-expanded', 'true');
+}
+function hidePaySug() {
+  $('paySug').hidden = true;
+  $('payStaff').setAttribute('aria-expanded', 'false');
+  pSug = []; pSugIdx = -1;
+}
+
+// 選了名字：這天已經記過就叫出來改；沒有的話帶入他上次的金額
+function pickPaySug(n) {
+  $('payStaff').value = n;
+  hidePaySug();
+  if (payGroups.has(n)) pickStaff();
+  else {
+    pickStaff(true);
+    const h = staffHist.get(n);
+    PAY_IN.forEach(([id, m]) => ($(id).value = h && h.by[m] ? h.by[m] : ''));
+  }
+  $('payCash').focus();
+  try { $('payCash').select(); } catch (e) {}
+}
+
+function bindStaffSuggest() {
+  const inp = $('payStaff');
+  const show = () => { pSug = matchStaff(inp.value); pSugIdx = pSug.length && inp.value.trim() ? 0 : -1; renderPaySug(); };
+  inp.addEventListener('input', () => { show(); pickStaff(true); });
+  inp.addEventListener('focus', show);
+  inp.addEventListener('keydown', e => {
+    if (!$('paySug').hidden && pSug.length) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); pSugIdx = (pSugIdx + 1) % pSug.length; renderPaySug(); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); pSugIdx = (pSugIdx - 1 + pSug.length) % pSug.length; renderPaySug(); return; }
+      if (e.key === 'Escape') { hidePaySug(); return; }
+      if (e.key === 'Enter' && pSugIdx >= 0) { e.preventDefault(); pickPaySug(pSug[pSugIdx]); return; }
+    }
+    if (e.key === 'Enter') { e.preventDefault(); hidePaySug(); $('payCash').focus(); }
+  });
+  $('paySug').addEventListener('pointerdown', e => {
+    const li = e.target.closest('li[data-i]');
+    if (!li) return;
+    e.preventDefault();
+    pickPaySug(pSug[Number(li.dataset.i)]);
+  });
+  inp.addEventListener('blur', () => setTimeout(hidePaySug, 150));
 }
 
 // ---------- 送出 ----------
@@ -539,7 +623,7 @@ function renderPay(r) {
 
 // 選員工：這天已經記過的人，把數字帶進來，按鈕變成「更新」
 function pickStaff(keepTyped) {
-  const g = payGroups.get($('payStaff').value);
+  const g = payGroups.get($('payStaff').value.trim());
   const btn = $('payAdd');
   btn.textContent = g ? 'Update' : 'Add';
   btn.classList.toggle('update', !!g);
@@ -574,8 +658,8 @@ async function loadPay(d) {
 }
 
 async function addPay() {
-  const who = $('payStaff').value;
-  if (!who) { payMsg('err', 'Select staff'); $('payStaff').focus(); return; }
+  const who = $('payStaff').value.trim().replace(/\s+/g, ' ');
+  if (!who) { payMsg('err', 'Enter the staff name'); $('payStaff').focus(); return; }
   const amounts = {}, done = [];
   for (const [id, m] of PAY_IN) {
     const v = $(id).value.trim(), n = v === '' ? 0 : Number(v);
@@ -596,6 +680,7 @@ async function addPay() {
     $('payNote').value = '';
     payMsg('ok', old ? (done.length ? `Updated ${who}: ${done.join(' / ')}` : `Deleted ${who}`) : `Added ${who}: ${done.join(' / ')}`);
     if (amounts.Cash || (old && old.by.Cash)) Months.reload(d);
+    loadStaffHist();
     $('payStaff').focus();
   } catch (e) {
     payMsg('err', e.message);
