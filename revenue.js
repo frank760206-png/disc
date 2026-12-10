@@ -244,18 +244,12 @@ function hidePaySug() {
   pSug = []; pSugIdx = -1;
 }
 
-// 選了名字：這天已經記過就叫出來改；沒有的話帶入他上次的金額
+// 選了名字：只帶入名字；這天已經記過的人照舊叫出來改
 function pickPaySug(n) {
   $('payStaff').value = n;
   hidePaySug();
-  if (payGroups.has(n)) pickStaff();
-  else {
-    pickStaff(true);
-    const h = staffHist.get(n);
-    PAY_IN.forEach(([id, m]) => ($(id).value = h && h.by[m] ? h.by[m] : ''));
-  }
+  pickStaff(!payGroups.has(n));
   $('payCash').focus();
-  try { $('payCash').select(); } catch (e) {}
 }
 
 function bindStaffSuggest() {
