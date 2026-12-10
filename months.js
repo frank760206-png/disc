@@ -28,8 +28,9 @@ async function start(settings, onPick) {
     const pref = await chrome.storage.local.get(['monthMode', 'monthCount']);
     M.mode = pref.monthMode === 'table' ? 'table' : 'cal';
     M.end = ym(todayStr());
-    $('mPrev').onclick = () => { M.end = shiftMonth(M.end, -1); render(); load(); };
-    $('mNext').onclick = () => { M.end = shiftMonth(M.end, 1); render(); load(); };
+    // 一次跳整頁（顯示 3 個月就跳 3 個月），往後最多到這個月
+    $('mPrev').onclick = () => { M.end = shiftMonth(M.end, -M.count); render(); load(); };
+    $('mNext').onclick = () => { const k = shiftMonth(M.end, M.count), now = ym(todayStr()); M.end = k > now ? now : k; render(); load(); };
     $('mThis').onclick = () => { M.end = ym(todayStr()); render(); load(); };
     $('mMode').onclick = e => {
       const b = e.target.closest('[data-mode]');
